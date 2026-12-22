@@ -1,0 +1,48 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "useDefineForClassFields": true,
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "paths": {
+      "@active/*": ["./src/logic/active/*"],
+      "@chat/*": ["./src/components/chat/*"],
+      "@auth/*": ["./src/logic/auth/*"],
+      "@db/*": ["./src/logic/db/*"],
+      "@enc/*": ["./src/logic/enc/*"],
+      "@internal/*": ["./src/logic/internal/*"],
+      "@messages/*": ["./src/logic/messages/*"],
+      "@sessions/*": ["./src/logic/sessions/*"],
+      "@states/*": ["./src/logic/states/*"],
+      "@user/*": ["./src/logic/user/*"],
+      "@assets/*": ["./src/assets/*"]
+    },
+
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "strictFunctionTypes": true,
+    "strictBindCallApply": true,
+    "strictPropertyInitialization": true,
+    "noImplicitThis": true,
+    "alwaysStrict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitReturns": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
+    "noImplicitOverride": true
+  },
+  "include": ["src"]
+}
