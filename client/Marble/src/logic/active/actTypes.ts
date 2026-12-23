@@ -1,17 +1,16 @@
-import { Notification } from "@internal/intrCmnTypes";
+import { Notification, Token } from "@internal/intrCmnTypes";
 
 export type Request = {
   status: MessageStatus;
   channel: string;
-  token?: string;
+  token?: Token;
   headers?: Record<string, string>;
   notif?: Notification | null;
   body?: any;
 };
 
 export type Handler = (request: Request) => void;
-
-export type Handelers = Record<string, Handler>;
+export type Handlers = Record<string, Handler>;
 
 export enum MessageStatus {
   Pending = 0,

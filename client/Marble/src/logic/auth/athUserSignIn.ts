@@ -1,5 +1,5 @@
 import { fetch } from "@tauri-apps/plugin-http";
-import { User } from "@internal/intrCmnTypes";
+import { Token, User } from "@internal/intrCmnTypes";
 import { openConnection } from "@active/actWsRouter";
 import {
   dbFindUserByDisplayId,
@@ -87,7 +87,7 @@ export async function onSendUserSignInReq(
   masterKey: CryptoKey,
   DisplayId: string,
   password: string,
-): Promise<Result<string>> {
+): Promise<Result<Token>> {
   const { serverUrl } = AppState.getState();
   if (!serverUrl)
     return err(
@@ -117,32 +117,51 @@ export async function onSendUserSignInReq(
     return err(commonErrors.connectionFailed);
   }
 
-  const jsonResult = await fromPromiseErr(
+  const rawResult = await fromPromiseErr(
     response.json() as Promise<{
-      accessToken: string;
-      refreshToken: string;
+      accessToken: Token;
+      refreshToken: Token;
       error?: string;
     }>,
     commonErrors.conversionFailed,
   );
 
-  if (!jsonResult.ok) {
-    return err(jsonResult.error);
+  if (!rawResult.ok) {
+    return err(rawResult.error);
   }
 
-  if (jsonResult.value.error) {
+  if (rawResult.value.error) {
     return err(commonErrors.notAuthorized);
   }
+  if (!rawResult.value.accessToken || !rawResult.value.refreshToken) {
+    return err(
+      errEdtMessage(
+        commonErrors.failedTofetchData,
+        "failed to fetch access-token from server: returned Null for acessToken",
+      ),
+    );
+  }
+
+  const accessToken: Token = {
+    ...rawResult.value.accessToken,
+    expiry: new Date(rawResult.value.accessToken.expiry),
+  };
+
+  const refreshTokenObj: Token = {
+    ...rawResult.value.refreshToken,
+    expiry: new Date(rawResult.value.refreshToken.expiry),
+  };
 
   const { setAccessToken } = AppUser.getState();
-  setAccessToken(jsonResult.value.accessToken);
-  setUserTokens(
-    user_id,
-    masterKey,
-    jsonResult.value.accessToken,
-    jsonResult.value.refreshToken,
-  );
+  setAccessToken(accessToken);
+  
+  const resAccess = await setUserTokens(user_id, masterKey, accessToken);
+  if (!resAccess.ok) return err(resAccess.error);
+
+  const resRefresh = await setUserTokens(user_id, masterKey, refreshTokenObj);
+  if (!resRefresh.ok) return err(resRefresh.error);
+
   openConnection();
 
-  return ok(jsonResult.value.accessToken);
+  return ok(rawResult.value.accessToken);
 }

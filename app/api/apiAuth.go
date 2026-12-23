@@ -10,11 +10,10 @@ import (
 	"marble/internal/loggy"
 	"marble/internal/validator"
 	"net/http"
-	"slices"
 	"time"
 )
 
-func (api *ApiConfig) handleSignUp(w http.ResponseWriter, r *http.Request) {
+func (api *ApiConfig) HandleSignUp(w http.ResponseWriter, r *http.Request) {
 	var entry struct {
 		Name        string `json:"name"`
 		DisplayId   string `json:"username"`
@@ -43,7 +42,7 @@ func (api *ApiConfig) handleSignUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	needToActive := slices.Contains(api.Users.Props, internal.WithActivation)
+	needToActive := api.Users.HasProperty(internal.WithActivation)
 	newUser, err := users.CreateNewUser(entry.Name, entry.Email, entry.DisplayId, entry.PubIdentKey, needToActive)
 	if err != nil {
 		api.serverErrorResponse(w, r, loggy.Get(err).SetMessage("error while creating user").SetReason(loggy.ErrInternalServer))
@@ -67,18 +66,55 @@ func (api *ApiConfig) handleSignUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// err = newUser.fakeSave()
-	accessToken, err := GetNewToken(newUser.Id, api.JwtSecret, "access", 15*time.Minute)
-	if err != nil {
-		api.serverErrorResponse(w, r, loggy.Get(err).SetMessage("error while getting new User Access Token").SetReason(loggy.ErrInternalServer))
-		return
-	}
-	refreshToken, err := GetNewToken(newUser.Id, api.JwtSecret, "refresh", 30*24*time.Hour)
+
+	refreshToken, err := newUser.GenRefreshToken(subctx, db.Global, nil)
 	if err != nil {
 		api.serverErrorResponse(w, r, loggy.Get(err).SetMessage("error while getting new User Refresh Token").SetReason(loggy.ErrInternalServer))
 		return
 	}
 
+	accessToken, err := newUser.GenAccessToken(subctx, db.AppModels.TokenModel, refreshToken.FamilyId)
+	if err != nil {
+		api.serverErrorResponse(w, r, loggy.Get(err).SetMessage("error while getting new User Auth Token").SetReason(loggy.ErrInternalServer))
+		return
+	}
+
+	if needToActive {
+		activeToken, err := newUser.GenActiveToken(subctx, db.AppModels.TokenModel)
+		if err != nil {
+			api.serverErrorResponse(w, r, loggy.Get(err).SetMessage("error while getting new User activation Token").SetReason(loggy.ErrInternalServer))
+			return
+		}
+
+		if api.MailerConf.Enabled && api.mailer != nil {
+			tmpEmail, tmpDisplayId, tmpActiveToken := newUser.Email, newUser.DisplayId, activeToken
+			helpers.GoRecoverIfNeeded(api.wg, func() {
+				err = api.mailer.Send(tmpEmail, "user_welcome.tmpl", internal.Envelope{"displayId": tmpDisplayId, "activeToken": tmpActiveToken, "activeLink": ""})
+				if err != nil {
+					loggy.Get(err).SetMessage("an error while sending activation email").Log()
+					return
+				}
+			})
+		} else {
+			api.serverErrorResponse(w, r, loggy.NewAppErr(loggy.ErrNotImplemented).SetMessage("activation is needed but no activation method is enabled!"))
+			return
+		}
+		response := envelope{
+			"active":     false,
+			"error":      false,
+			"message":    "Welcome to Marble! An activation link has been sent to your email.",
+			"id":         newUser.Id,
+			"display_id": newUser.DisplayId,
+		}
+		err = api.writeJSON(w, http.StatusCreated, response, nil)
+		if err != nil {
+			api.serverErrorResponse(w, r, loggy.Get(err).SetReason(loggy.ErrInternalServer))
+			return
+		}
+	}
+
 	response := envelope{
+		"active":       true,
 		"error":        false,
 		"message":      "user has been Created successfully!",
 		"id":           newUser.Id,
@@ -141,25 +177,17 @@ func (api *ApiConfig) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	accessToken, err := GetNewToken(existingUser.Id, api.JwtSecret, "access", 15*time.Minute)
-	if err != nil {
-		api.serverErrorResponse(w, r, loggy.Get(err).SetMessage("error while getting new User Access Token").SetReason(loggy.ErrInternalServer))
-		return
-	}
-	refreshToken, err := GetNewToken(existingUser.Id, api.JwtSecret, "refresh", 30*24*time.Hour)
+	refreshToken, err := existingUser.GenRefreshToken(subctx, db.Global, nil)
 	if err != nil {
 		api.serverErrorResponse(w, r, loggy.Get(err).SetMessage("error while getting new User Refresh Token").SetReason(loggy.ErrInternalServer))
 		return
 	}
 
-	helpers.DoRecover(api.wg, func() {
-		err = api.mailer.Send(existingUser.Email, "user_welcome.tmpl", existingUser)
-		if err != nil {
-			apperr := loggy.Get(err)
-			api.serverErrorResponse(w, r, apperr)
-			return
-		}
-	})
+	accessToken, err := existingUser.GenAccessToken(subctx, db.AppModels.TokenModel, refreshToken.FamilyId)
+	if err != nil {
+		api.serverErrorResponse(w, r, loggy.Get(err).SetMessage("error while getting new User Auth Token").SetReason(loggy.ErrInternalServer))
+		return
+	}
 
 	response := envelope{
 		"error":        false,

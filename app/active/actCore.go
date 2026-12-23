@@ -6,6 +6,7 @@ import (
 	"marble/internal"
 	"marble/internal/loggy"
 	"net/http"
+	"time"
 
 	"github.com/gorilla/websocket"
 )
@@ -14,26 +15,26 @@ var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool { return true }, // Allow all origins for development
 }
 
-func WebSocket(w http.ResponseWriter, r *http.Request, jwtSecretKey []byte) {
+func WebSocket(w http.ResponseWriter, r *http.Request) {
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		loggy.Get(err).SetMessage("Upgrade failed").Panic()
 		return
 	}
 
-	// defer func() {
-	// 	err = conn.Close()
-	// 	if err != nil {
-	// 		loggy.NewAppErr(err.Error()).Panic()
-	// 	}
-	// 	DeleteUserOf(conn)
-	// }()
+	defer func() {
+		err = conn.Close()
+		if err != nil {
+			loggy.NewAppErr(err.Error()).Panic()
+		}
+		DeleteUserOf(conn)
+	}()
 
 	conn.SetReadLimit(4096)
 
-	err = HndlAuthorizeConnection(conn, jwtSecretKey)
+	err = HndlAuthorizeConnection(conn)
 	if err != nil {
-		loggy.Get(err).SetMessage("failed to authodize connection").Log()
+		loggy.Get(err).SetMessage("failed to authorize connection").Log()
 		return
 	}
 	for {
@@ -62,22 +63,27 @@ func WebSocket(w http.ResponseWriter, r *http.Request, jwtSecretKey []byte) {
 			loggy.Get(err).SetMessage("Invalid JSON from client").Log()
 			continue
 		}
-		manageHandeler(&req)
+		manageHandler(&req)
 	}
 }
 
-func manageHandeler(Request *Request) {
+func manageHandler(Request *Request) {
 	defer Request.cancel()
-	Handelers := map[RequestChannel]Handeler{
+	Handlers := map[RequestChannel]Handler{
 		"sessions":   HndlSessions,
 		"messages":   HndlMessages,
 		"searchUser": HndlSearchUser,
 	}
-	// fmt.Println(Request.Channel, Request.Headers)
-	Handeler, ok := Handelers[Request.Channel]
+	Handler, ok := Handlers[Request.Channel]
 	if !ok {
 		//any errors or anything else
 		return
 	}
-	Handeler(Request)
+
+	if !Request.user.CurrentToken.Expiry.Before(time.Now()) {
+		actErrorResponse(Request.conn, "TokenExpired", "Active Toknen Expired")
+		return
+	}
+
+	Handler(Request)
 }

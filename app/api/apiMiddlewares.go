@@ -14,6 +14,11 @@ import (
 
 //----->
 
+type client struct {
+	limiter  *rate.Limiter
+	lastSeen time.Time
+}
+
 type limit struct {
 	limiter *rate.Limiter
 	timeout time.Duration
@@ -28,56 +33,42 @@ func (api ApiConfig) rateLimit(next http.Handler) http.Handler {
 	}
 
 	var (
-		mu *sync.RWMutex = &sync.RWMutex{}
-
-		limitMap = make(map[string]*limit)
+		mu      *sync.RWMutex = &sync.RWMutex{}
+		clients               = make(map[string]*client)
 	)
 
-	add := func(ip string, limit *limit) {
-		mu.Lock()
-		defer mu.Unlock()
-		limitMap[ip] = limit
-	}
+	go func() {
+		for {
+			time.Sleep(time.Minute)
+			mu.Lock()
 
-	get := func(ip string) *limit {
-		mu.RLock()
-		defer mu.RUnlock()
-		limit, ok := limitMap[ip]
-		if ok {
-			limit.ticker.Reset(limit.timeout)
-			return limit
+			for ip, client := range clients {
+				if time.Since(client.lastSeen) > 3*time.Minute {
+					delete(clients, ip)
+				}
+			}
+
+			mu.Unlock()
 		}
-		return nil
-	}
+	}()
 
-	clean := func(ip string, ticker *time.Ticker) {
-		<-ticker.C
-		mu.Lock()
-		defer mu.Unlock()
-		delete(limitMap, ip)
-	}
-
-	//this method is for dev-Only integrations, its arc is much more accurate but for higher request counts
-	//it will be unefficient and the better way is to integrate it with Redis's TTL/Expire
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ip := realip.FromRequest(r)
-		var rLimit *limit
+		mu.Lock()
 
-		rLimit = get(ip)
-		if rLimit == nil {
-			rLimit = &limit{
-				limiter: rate.NewLimiter(rate.Limit(api.Limiter.Rps), api.Limiter.Burst),
-				timeout: api.Limiter.TimeOut,
-				ticker:  time.NewTicker(api.Limiter.TimeOut),
-			}
-			add(ip, rLimit)
-			go clean(ip, rLimit.ticker)
+		if _, found := clients[ip]; !found {
+			clients[ip] = &client{limiter: rate.NewLimiter(2, 4)}
 		}
 
-		if !rLimit.limiter.Allow() {
+		clients[ip].lastSeen = time.Now()
+
+		if !clients[ip].limiter.Allow() {
+			mu.Unlock()
 			api.rateLimitExceededResponse(w, r)
 			return
 		}
+
+		mu.Unlock()
 		next.ServeHTTP(w, r)
 	})
 }

@@ -12,18 +12,19 @@ func (api *ApiConfig) routes() http.Handler {
 
 	router := httprouter.New()
 
-	router.HandlerFunc(http.MethodGet, "/", api.handleHome)
-	router.HandlerFunc(http.MethodPost, "/auth/signup", api.handleSignUp)
+	router.HandlerFunc(http.MethodGet, "/", api.HandleHome)
+	router.HandlerFunc(http.MethodPost, "/auth/signup", api.HandleSignUp)
 	router.HandlerFunc(http.MethodPost, "/auth/login", api.handleSignIn)
-	router.HandlerFunc(http.MethodPost, "/auth/refresh", api.HandleGetTokens)
-	router.HandlerFunc(http.MethodPatch, "/account/update", api.handleUserUpdate)
-	router.HandlerFunc(http.MethodDelete, "/account/delete", api.handleDeleteAccount)
-	router.HandlerFunc(http.MethodGet, "/actv", api.handleWebSocket) // story Begins here... :)
+	router.HandlerFunc(http.MethodPost, "/auth/refresh", api.HandleRefreshTokens)
+	// router.HandlerFunc(http.MethodPut, "/auth/activate", api.HandleActiveUser)
+	router.HandlerFunc(http.MethodPatch, "/account/update", api.HandleUserUpdate)
+	router.HandlerFunc(http.MethodDelete, "/account/delete", api.HandleDeleteAccount)
+	router.HandlerFunc(http.MethodGet, "/actv", api.HandleWebSocket)
 
 	return api.recoverPanic(api.rateLimit(router))
 }
 
-func (api *ApiConfig) handleHome(w http.ResponseWriter, r *http.Request) {
+func (api *ApiConfig) HandleHome(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
 		api.notFoundResponse(w, r)
 		return
@@ -42,6 +43,9 @@ func (api *ApiConfig) HealthStatus(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (api *ApiConfig) handleWebSocket(w http.ResponseWriter, r *http.Request) {
-	active.WebSocket(w, r, api.JwtSecret)
+func (api *ApiConfig) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
+	active.WebSocket(w, r)
 }
+
+// func (api *ApiConfig) HandleActiveUser(w http.ResponseWriter, r *http.Request) {
+// }

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"marble/app/active"
-	"marble/internal"
+	"marble/app/users"
 	"marble/internal/loggy"
 	"marble/internal/mailer"
 	"net/http"
@@ -17,12 +17,11 @@ import (
 )
 
 type ApiConfig struct {
-	Port       int        `koanf:"port"`
-	JwtSecret  []byte     `koanf:"jwtSecret"`
-	Env        string     `koanf:"env"`
-	Limiter    limiter    `koanf:"limiter"`
-	MailerConf mailerConf `koanf:"mailer"`
-	Users     UsersConfig `koanf:"users"`
+	Port       int               `koanf:"port"`
+	Env        string            `koanf:"env"`
+	Limiter    limiter           `koanf:"limiter"`
+	MailerConf mailerConf        `koanf:"mailer"`
+	Users      users.UsersConfig `koanf:"users"`
 	mailer     *mailer.Mailer
 	wg         *sync.WaitGroup
 }
@@ -34,17 +33,14 @@ type limiter struct {
 	Enabled bool          `koanf:"enabled"`
 }
 
-type UsersConfig struct {
-	Props []internal.UserProperties `koanf:"properties"`
-}
 type mailerConf struct {
-	Enabled       bool   `koanf:"enabled"`
-	Env           string `koanf:"env"`
-	SmtpHost      string `koanf:"smtp-host"`
-	SmtpPort      int    `koanf:"smtp-port"`
-	SmtpUserName  string `koanf:"smtp-username"`
-	SmtpPassworsd string `koanf:"smtp-password"`
-	SmtpSender    string `koanf:"smtp-sender"`
+	Enabled      bool   `koanf:"enabled"`
+	Env          string `koanf:"env"`
+	SmtpHost     string `koanf:"smtp-host"`
+	SmtpPort     int    `koanf:"smtp-port"`
+	SmtpUserName string `koanf:"smtp-username"`
+	SmtpPassword string `koanf:"smtp-password"`
+	SmtpSender   string `koanf:"smtp-sender"`
 }
 
 func (api *ApiConfig) Serve() {
@@ -59,7 +55,7 @@ func (api *ApiConfig) Serve() {
 	var err error
 
 	if api.MailerConf.Enabled {
-		api.mailer, err = mailer.New(api.MailerConf.SmtpHost, api.MailerConf.SmtpPort, api.MailerConf.SmtpUserName, api.MailerConf.SmtpPassworsd, api.MailerConf.SmtpSender, api.MailerConf.Env)
+		api.mailer, err = mailer.New(api.MailerConf.SmtpHost, api.MailerConf.SmtpPort, api.MailerConf.SmtpUserName, api.MailerConf.SmtpPassword, api.MailerConf.SmtpSender, api.MailerConf.Env)
 		if err != nil {
 			loggy.Get(err).SetMessage("error while initing api-mailer").Fatal()
 		}

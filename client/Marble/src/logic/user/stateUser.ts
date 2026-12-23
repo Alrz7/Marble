@@ -1,10 +1,10 @@
 import { create } from "zustand";
-import { User } from "@internal/intrCmnTypes";
+import { Token, User } from "@internal/intrCmnTypes";
 
 interface userState {
   currentUser: User | null;
-  accessToken: string | null;
-  setAccessToken: (token: string | null) => void;
+  accessToken: Token | null;
+  setAccessToken: (token: Token | null) => void;
   setUserData: (newUser: User | null) => void;
   resetUserData: () => void;
 }
@@ -15,7 +15,7 @@ const initialUserStates = {
 };
 export const AppUser = create<userState>((set) => ({
   ...initialUserStates,
-  setAccessToken: (token: string | null) => set({ accessToken: token }),
+  setAccessToken: (token: Token | null) => set({ accessToken: token }),
   setUserData: (newUser: User | null) => set({ currentUser: newUser }),
   resetUserData: () => set(initialUserStates),
 }));

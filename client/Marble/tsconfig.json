@@ -16,8 +16,7 @@
       "@sessions/*": ["./src/logic/sessions/*"],
       "@states/*": ["./src/logic/states/*"],
       "@user/*": ["./src/logic/user/*"],
-      "@assets/*": ["./src/assets/*"],
-
+      "@assets/*": ["./src/assets/*"]
     },
 
     /* Bundler mode */
@@ -50,7 +49,7 @@
   "include": [
     "src",
     "src/logic/sessions/actSessionHandlers.ts",
-    "src/logic/active/actWsClientHandelers.ts"
+    "src/logic/active/actWsClientHandlers.ts"
   ],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

@@ -1,3 +1,4 @@
+import { addNewNotification } from "@states/stateNotif";
 import {
   reconnectTimeout,
   sendToken,
@@ -5,7 +6,7 @@ import {
   setWs,
   ws,
 } from "./actWsCore";
-import { Handelers, Request } from "./actTypes";
+import { Handlers, Request } from "./actTypes";
 import {
   HndlMessages,
   HndlNotifs,
@@ -16,7 +17,7 @@ import { HndlAuthStatus } from "./actWsServerHandlers";
 import { AppState, stateCommon } from "@states/stateCommon";
 import { buildWsUrl } from "@internal/intrHelperfuncs";
 
-const handlers: Handelers = {
+const handlers: Handlers = {
   auth: HndlAuthStatus,
   sessions: HndlSessions,
   messages: HndlMessages,
@@ -62,7 +63,11 @@ export function openConnection() {
           if (handeler) handeler(request);
         }
       } else {
-        console.warn(`No handler for channel: ${request.channel}`);
+        addNewNotification(
+          "warning",
+          "HandlerNotFound",
+          `No handler for channel: ${request.channel}`,
+        );
       }
     } catch (err) {
       console.error("Handler error:", err);

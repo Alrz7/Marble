@@ -1,4 +1,4 @@
-import { AuthMethod } from "@internal/intrCmnTypes";
+import { AuthMethod, TknScope, TknType, Token } from "@internal/intrCmnTypes";
 import { db } from "./dbCore";
 import { blobFromDb } from "@internal/intrHelperfuncs";
 import {
@@ -115,54 +115,48 @@ export async function GetUserAuthMethod(
 export async function setUserTokens(
   id: number,
   masterKey: CryptoKey,
-  accessToken?: string,
-  refreshToken?: string,
+  token: Token,
 ) {
   if (!db) return err(commonErrors.dbNotConnected);
-  if (!accessToken && !refreshToken)
-    return err(
-      errEdtMessage(
-        commonErrors.unexpectedInput,
-        "expecting accessToken, refreshToken or Both, but nither was given",
-      ),
-    );
-  const addings: string[] = [];
-  const tokens: Uint8Array[] = [];
 
-  if (accessToken) {
-    addings.push("access_token");
-    const encrypted = await encryptData(accessToken, masterKey);
-    if (!encrypted.ok) return err(encrypted.error);
-    tokens.push(encrypted.value);
-  }
+  const lst = [
+    encryptData(token.plainText, masterKey),
+    encryptData(token.expiry, masterKey),
+  ];
+  const encrypted = await fromPromiseAllErr(
+    lst,
+    errEdtMessage(
+      commonErrors.encryptionFailed,
+      "err while encrypting user's Token",
+    ),
+  );
+  if (!encrypted.ok) return err(encrypted.error);
 
-  if (refreshToken) {
-    addings.push("refresh_token");
-    const encrypted = await encryptData(refreshToken, masterKey);
-    if (!encrypted.ok) return err(encrypted.error);
-    tokens.push(encrypted.value);
-  }
-
-  const query = `UPDATE users
-    SET ${addings.at(0) ? `${addings.at(0)} = $2` : ""}, ${addings.at(1) ? `${addings.at(1)} = $3` : ""}
-    WHERE id = $1`;
+  const query = `INSERT OR REPLACE INTO tokens (user_id, token, expiry, scope, type) VALUES($1, $2, $3, $4, $5)`;
   const res = await fromPromiseErr(
-    db.execute(query, [id, ...tokens]),
+    db.execute(query, [id, ...encrypted.value, token.scope, token.type]),
     commonErrors.dbfailedToUpdateData,
   );
-
   return res;
 }
 
-export async function getUserTokens(id: number, MasterKey: CryptoKey) {
+export async function getUserTokens(
+  id: number,
+  scope: TknScope,
+  type: TknType,
+  MasterKey: CryptoKey,
+) {
   if (!db) return err(commonErrors.dbNotConnected);
   const res = await fromPromiseErr(
     db.select<
       {
-        access_token: number[] | null;
-        refresh_token: number[] | null;
+        token: number[] | null;
+        expiry: number[] | null;
       }[]
-    >(`SELECT access_token, refresh_token FROM users WHERE id = $1`, [id]),
+    >(
+      `SELECT token, expiry FROM tokens WHERE user_id = $1 AND scope = $2 AND type = $3`,
+      [id, scope, type],
+    ),
     errEdtMessage(
       commonErrors.dbfailedToGetData,
       "err while fetching user from db",
@@ -170,28 +164,50 @@ export async function getUserTokens(id: number, MasterKey: CryptoKey) {
   );
   if (!res.ok) return err(res.error);
 
-  if (res.value.length === 0 || !res.value[0]) {
+  const tk = res.value.at(0);
+
+  if (res.value.length === 0 || !tk) {
     return err(commonErrors.noRecordFound);
   }
-  const existings = [];
 
-  if (res.value[0].access_token != null) {
-    existings.push(
-      decryptDataFromDb<string>(res.value[0].access_token, MasterKey),
-    );
-  }
-  if (res.value[0].refresh_token != null) {
-    existings.push(
-      decryptDataFromDb<string>(res.value[0].refresh_token, MasterKey),
-    );
-  }
-  const decrypted = await fromPromiseAllErr(existings);
+  const plaintext = await decryptDataFromDb<string>(tk.token, MasterKey);
+  const expiry = await decryptDataFromDb<Date>(tk.expiry, MasterKey);
 
-  if (!decrypted.ok) return err(decrypted.error);
-  const [accessToken, refreshToken] = decrypted.value;
+  if (!plaintext.ok) return err(plaintext.error);
+  if (!expiry.ok) return err(expiry.error);
 
-  return ok({
-    accessToken: accessToken ?? null,
-    refreshToken: refreshToken ?? null,
-  });
+  const resToken: Token = {
+    userId: id,
+    plainText: plaintext.value,
+    expiry: expiry.value,
+    scope: scope,
+    type: type,
+  };
+
+  return ok(resToken);
+}
+
+export async function deleteUserTokens(
+  id: number,
+  scope: TknScope,
+  type: TknType,
+) {
+  if (!db) return err(commonErrors.dbNotConnected);
+
+  const query = `
+    DELETE FROM tokens
+    WHERE user_id = $1
+      AND scope = $2
+      AND type = $3
+  `;
+
+  const res = await fromPromiseErr(
+    db.execute(query, [id, scope, type]),
+    errEdtMessage(
+      commonErrors.dbfailedToUpdateData,
+      "err while deleting user's tokens",
+    ),
+  );
+
+  return res;
 }

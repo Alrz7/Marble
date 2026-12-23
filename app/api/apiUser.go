@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-func (api *ApiConfig) handleUserUpdate(w http.ResponseWriter, r *http.Request) {
+func (api *ApiConfig) HandleUserUpdate(w http.ResponseWriter, r *http.Request) {
 	var entry struct {
 		UserId        internal.UserId `json:"userId"`
 		Name          *string         `json:"name"`
@@ -91,7 +91,7 @@ func (api *ApiConfig) handleUserUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (api *ApiConfig) handleDeleteAccount(w http.ResponseWriter, r *http.Request) {
+func (api *ApiConfig) HandleDeleteAccount(w http.ResponseWriter, r *http.Request) {
 	var entry struct {
 		UserId internal.UserId `json:"userId"`
 	}

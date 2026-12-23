@@ -45,9 +45,10 @@ export function sendRequest(req: Request): boolean {
 export async function sendToken() {
   const { setConnTitle } = AppState.getState();
   const token = await onGetUserAccessToken();
+  // console.log(AppUser.getState().accessToken);
   if (!token) return;
   const req: Request = {
-    status: 0,
+    status: 2,
     channel: "auth",
     token: token,
   };

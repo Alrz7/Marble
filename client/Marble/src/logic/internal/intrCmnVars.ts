@@ -39,7 +39,7 @@ export const NotificationKeys = {
   MESSAGE_REQUEAST_TIMEDOUT: "MessageRequestTimedOut",
 };
 
-//-----------
+//----------- Local Session ---------------
 export const SavedMessagesSesionId: SessionId = -1;
 export const savedMessagesAudience: Audience = {
   id: -1,
@@ -51,4 +51,14 @@ export const savedMessagesAudience: Audience = {
   isOnline: true,
   profileAvatar: "",
   isSavedMessages: true,
+};
+
+//--------- Tokens ---------
+export const TokenScopes = {
+  TK_Authentication: "AuthenticationToken",
+};
+
+export const TokenTypes = {
+  TK_Temporary: "TemproryToken",
+  TK_Refresh: "RefreshToken",
 };

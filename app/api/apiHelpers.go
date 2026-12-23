@@ -1,7 +1,6 @@
 package api
 
 import (
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"io"
@@ -76,15 +75,5 @@ func (api *ApiConfig) readJson(w http.ResponseWriter, r *http.Request, dst any) 
 		return loggy.NewAppErr("body must only contain a single JSON value")
 	}
 
-	return nil
-}
-
-func (api *ApiConfig) SetJwtSecret() error {
-	sec := make([]byte, 256)
-	_, err := rand.Read(sec)
-	if err != nil {
-		return err
-	}
-	api.JwtSecret = sec
 	return nil
 }

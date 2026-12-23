@@ -3,16 +3,15 @@ package active
 import (
 	"context"
 	"encoding/json"
-	"errors"
+	"marble/app/users"
 	"marble/internal"
 	"marble/internal/loggy"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/gorilla/websocket"
 )
 
-func HndlAuthorizeConnection(conn *websocket.Conn, jwtSecretKey []byte) error {
+func HndlAuthorizeConnection(conn *websocket.Conn) error {
 	_, msg, err := conn.ReadMessage()
 	if err != nil {
 		actBadRequestResponse(conn, err)
@@ -22,27 +21,18 @@ func HndlAuthorizeConnection(conn *websocket.Conn, jwtSecretKey []byte) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var req = Request{
-		ctx: ctx,
+		ctx:    ctx,
 		cancel: cancel,
 	}
-
-	if err := json.Unmarshal(msg, &req); err != nil || req.Token == "" {
+	if err := json.Unmarshal(msg, &req); err != nil || req.Token.Plaintext == "" { // need a better compare than this for tokens
 		actErrorResponse(conn, internal.ActAuthenticationError, "authentication failed")
 		return loggy.EchoWithMessage("authentication failed", err)
-	}
-	claims := &Claims{}
-	token, err := jwt.ParseWithClaims(req.Token, claims, func(t *jwt.Token) (any, error) {
-		return jwtSecretKey, nil
-	})
-	if err != nil || !token.Valid {
-		actErrorResponse(conn, internal.ActInvalidTokenError, "Invalid token")
-		return errors.New("Invalid token")
 	}
 
 	subctx, cancel := context.WithTimeout(req.ctx, time.Second*3)
 	defer cancel()
 
-	newActiveUser, err := GetActiveUser(subctx, claims.UserId)
+	newActiveUser, err := GetActiveUserByToken(subctx, users.TK_Authentication, users.TK_Access, req.Token)
 	if err != nil {
 		actErrorResponse(conn, internal.ActUserNotFound, err.Error())
 		return err
@@ -69,7 +59,7 @@ func HndlAuthorizeConnection(conn *websocket.Conn, jwtSecretKey []byte) error {
 
 func (req *Request) sendRequest() error {
 	if req.conn == nil {
-		return loggy.NewAppErr("there was no Ws-conn inside the request")
+		return loggy.NewAppErr("Connection was not defined!")
 	}
 	b, err := json.Marshal(req)
 	if err != nil {

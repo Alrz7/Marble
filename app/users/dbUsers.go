@@ -34,44 +34,6 @@ func (m UserModel) Insert(ctx context.Context, user *User, passwordHash string) 
 	return nil
 }
 
-// func (m UserModel) SetUserRefreshToken(ctx context.Context, id internal.UserId, token string) error {
-// 	query := `UPDATE users
-// 	SET refresh_token = $2
-// 	WHERE id = $1`
-// 	args := []any{id, token}
-// 	_, err := m.Db.ExecContext(ctx, query, args...)
-// 	if err != nil {
-// 		pqError, ok := loggy.ParsePqError(err)
-// 		if ok {
-// 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-// 				return loggy.NewAppErr(pqError).SetMessage("error while setting User-Refresh-Token").SetErr(err).SetReason(ctx.Err().Error())
-// 			}
-// 			return loggy.NewAppErr(pqError).SetMessage("error while setting User-Refresh-Token").SetErr(err)
-// 		}
-// 		return loggy.EchoWithMessage("error while setting User-Refresh-Token", err)
-// 	}
-// 	return nil
-// }
-
-// func (m UserModel) GetUserRefreshToken(ctx context.Context, id internal.UserId) (string, error) {
-// 	var res string
-// 	query := `SELECT refresh_token FROM users WHERE id = $1`
-// 	args := []any{&res}
-// 	err := m.Db.QueryRowContext(ctx, query, id).Scan(args...)
-// 	if err != nil {
-// 		pqError, ok := loggy.ParsePqError(err)
-// 		if ok {
-// 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-// 				return "", loggy.NewAppErr(pqError).SetMessage("error while fetching User-Refresh-Token").SetErr(err).SetReason(ctx.Err().Error())
-// 			}
-// 			return "", loggy.NewAppErr(pqError).SetMessage("error while fetching User-Refresh-Token").SetErr(err)
-// 		}
-// 		return "", loggy.EchoWithMessage("error while fetching User-Refresh-Token", err)
-
-// 	}
-// 	return res, nil
-// }
-
 func (m UserModel) GetUserAuthHash(ctx context.Context, id internal.UserId) (string, error) {
 	var res string
 	query := `SELECT auth_hash FROM users WHERE id = $1`
@@ -270,7 +232,7 @@ func (m UserModel) PrefixMatchDisplayId(ctx context.Context, dispayId string) ([
 		if err != nil {
 			return nil, err
 		}
-		
+
 		if !user.IsActive {
 			continue
 		}
@@ -286,4 +248,28 @@ func (m UserModel) PrefixMatchDisplayId(ctx context.Context, dispayId string) ([
 		return nil, loggy.EchoWithMessage("error while reading fetched message", err)
 	}
 	return res, nil
+}
+
+func (m UserModel) ActivateByID(ctx context.Context, userID internal.UserId) error {
+	query := `
+		UPDATE users
+		SET is_active = TRUE
+		WHERE id = $1
+	`
+
+	result, err := m.Db.ExecContext(ctx, query, userID)
+	if err != nil {
+		return loggy.EchoWithMessage("error while activating user", err)
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return loggy.EchoWithMessage("error while checking user activation", err)
+	}
+
+	if rows == 0 {
+		return loggy.NewAppErr(loggy.ErrNoRecord)
+	}
+
+	return nil
 }

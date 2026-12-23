@@ -1,11 +1,13 @@
+migrate = migrate -path=./migrations -database=$(MARBLE_DB_DSN)
+
 migrateUpAll:
-		migrate -path=./db/migrations -database=$MARBLE_DB_DSN up
-	
+		$(migrate) up
+
 migrateUp1:
-		migrate -path=./db/migrations -database=$MARBLE_DB_DSN up 1
+		$(migrate) up 1
 
 migrateDownAll:
-		migrate -path=./db/migrations -database=$MARBLE_DB_DSN down
+		$(migrate) down
 
 migrateDown1:
-		migrate -path=./db/migrations -database=$MARBLE_DB_DSN down 1
+		$(migrate) down 1

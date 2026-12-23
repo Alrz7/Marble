@@ -4,7 +4,6 @@ go 1.26.6
 
 require (
 	github.com/ProtonMail/gopenpgp/v3 v3.4.0
-	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/gorilla/websocket v1.5.3
 	github.com/julienschmidt/httprouter v1.3.0
 	github.com/knadh/koanf/parsers/yaml v1.1.1

@@ -2,9 +2,8 @@ package active
 
 import (
 	"context"
-	"marble/internal"
+	"marble/app/users"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/gorilla/websocket"
 )
 
@@ -24,6 +23,7 @@ const (
 	StatusRejected
 	StatusApproved
 	StatusRetry
+	StatusTokenExpired
 )
 
 type Request struct {
@@ -32,23 +32,16 @@ type Request struct {
 	conn    *websocket.Conn
 	user    *ActvUser
 	Status  RequestStatus  `json:"status"`
-	Token   string         `json:"token"`
+	Token   users.Token    `json:"token"`
 	Channel RequestChannel `json:"channel"`
 	Headers RequestHeaders `json:"headers"`
 	Notif   *Notification  `json:"notif"`
 	Body    RequestBody    `json:"body"`
 }
 
-type Handeler func(*Request)
-
-type Claims struct {
-	UserId    internal.UserId `json:"user_id"`
-	TokenType string          `json:"token_type"` // "access" or "refresh"
-	jwt.RegisteredClaims
-}
+type Handler func(*Request)
 
 // ------------------------------------------
-
 type Notification struct {
 	Type         string `json:"type"`
 	Key          string `json:"key"`

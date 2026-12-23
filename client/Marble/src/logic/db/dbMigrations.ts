@@ -10,8 +10,6 @@ CREATE TABLE users (
     encrypted_master_key BLOB NOT NULL,
     master_salt BLOB NOT NULL,
     hmac_salt BLOB NOT NULL,
-    refresh_token BLOB DEFAULT NULL,
-    access_token BLOB DEFAULT NULL,
     server_url BLOB NOT NULL,
     user_settings BLOB NOT NULL,
     profile_avatar BLOB
@@ -57,6 +55,15 @@ CREATE TABLE message (
 CREATE TABLE app_settings (
     key TEXT PRIMARY KEY,
     value INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tokens (
+    token BLOB NOT NULL,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expiry BLOB NOT NULL,
+    scope TEXT NOT NULL,
+    type TEXT NOT NULL,
+    UNIQUE(user_id, scope, type)
 );
 
 INSERT INTO app_settings (key, value) VALUES ('active_user_id', -1);

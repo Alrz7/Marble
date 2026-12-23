@@ -98,6 +98,18 @@ export type Notification = {
   shouldRender?: boolean;
 };
 
+// ------ Tokens --------
+export type TknScope = string;
+export type TknType = string;
+
+export type Token = {
+  plainText: string;
+  userId: UserId;
+  expiry: Date;
+  scope: TknScope;
+  type: TknType;
+};
+
 // Constants-----------------------------------
 
 export const MAIN_KEY = "main_key";

@@ -1,11 +1,18 @@
-{{define "subject"}}Welcome to Marble!{{end}}
+{{define "subject"}}Activate your Marble account{{end}}
 
 {{define "plainBody"}}
-Hello {{.DisplayId}},
+Hello {{.displayId}},
 
-Thanks for signing up for Marble! We're excited to have you on board.
+Thanks for signing up for Marble! We're thrilled to have you on board.
 
-If you have any questions or need assistance, feel free to reply directly to this email.
+To activate your account, please enter the following token in the application:
+
+Token: {{.activeToken}}
+
+Alternatively, you can activate your account by visiting the link below:
+{{.activeLink}}
+
+If you didn't create an account, you can safely ignore this email.
 
 Best regards,
 The Marble Team
@@ -18,7 +25,7 @@ The Marble Team
 <head>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-    <title>Welcome to Marble</title>
+    <title>Activate your Marble account</title>
 </head>
 
 <body style="background-color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; font-size: 16px; line-height: 1.6; margin: 0; padding: 40px 15px; color: #e2e8f0;">
@@ -34,13 +41,36 @@ The Marble Team
         <tr>
             <td style="padding: 32px;">
                 <h2 style="color: #f8fafc; font-size: 18px; font-weight: 600; margin-top: 0; margin-bottom: 16px;">
-                    Hello {{.DisplayId}},
+                    Hello {{.displayId}},
                 </h2>
-                <p style="color: #94a3b8; margin-top: 0; margin-bottom: 20px;">
-                    Thanks for signing up for <strong style="color: #f1f5f9;">Marble</strong>. We're thrilled to have you on board!
+                <p style="color: #94a3b8; margin-top: 0; margin-bottom: 24px;">
+                    Thanks for signing up for <strong style="color: #f1f5f9;">Marble</strong>! To complete your registration and activate your account, please use one of the options below.
                 </p>
-                <p style="color: #94a3b8; margin-top: 0; margin-bottom: 28px;">
-                    Your account is active and ready to go. You can now log in and start exploring.
+
+                <!-- Token Box -->
+                <div style="background-color: #0f172a; border: 1px dashed #475569; border-radius: 8px; padding: 16px; text-align: center; margin-bottom: 24px;">
+                    <span style="color: #94a3b8; font-size: 13px; display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;">Activation Token</span>
+                    <code style="font-family: 'JetBrains Mono', Consolas, Monaco, monospace; color: #38bdf8; font-size: 22px; font-weight: 700; letter-spacing: 3px;">{{.activeToken}}</code>
+                </div>
+
+                <p style="color: #94a3b8; font-size: 14px; text-align: center; margin-top: 0; margin-bottom: 24px;">
+                    &mdash; OR &mdash;
+                </p>
+
+                <!-- Action Button -->
+                <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom: 28px;">
+                    <tr>
+                        <td align="center">
+                            <a href="{{.activeLink}}" target="_blank" style="background-color: #6366f1; color: #ffffff; display: inline-block; padding: 12px 28px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 15px; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);">
+                                Activate Account
+                            </a>
+                        </td>
+                    </tr>
+                </table>
+
+                <p style="color: #64748b; font-size: 13px; margin-top: 0; margin-bottom: 24px; word-break: break-all;">
+                    If the button doesn't work, copy and paste this link into your browser:<br/>
+                    <a href="{{.activeLink}}" style="color: #818cf8; text-decoration: underline;">{{.activeLink}}</a>
                 </p>
 
                 <p style="color: #64748b; font-size: 14px; margin-top: 24px; margin-bottom: 0;">
@@ -54,7 +84,8 @@ The Marble Team
         <tr>
             <td style="background-color: #0f172a; padding: 20px 32px; text-align: center; border-top: 1px solid #1e293b;">
                 <p style="color: #475569; font-size: 12px; margin: 0;">
-                    If you didn't create this account, you can safely ignore this email.
+                    This Token will expire in 3 days.
+                    If you didn't create an account on Marble, you can safely ignore this email.
                 </p>
             </td>
         </tr>

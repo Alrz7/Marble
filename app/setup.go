@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"flag"
 	"marble/app/api"
+	"marble/app/users"
 	"marble/config"
 	"marble/db"
 	"marble/internal"
@@ -54,6 +55,7 @@ func Setup() *Application {
 	App.Db = db
 	App.Models = models
 	loggy.NewAppInfo("database connection pool established").Log()
+	users.StartTokenCleanupWorker(db)
 
 	return App
 }
@@ -68,13 +70,6 @@ func (a *Application) setEnv() *Application {
 		a.Conf.Env = envEnvirement
 	}
 
-	envJwtSecret := os.Getenv("jwtSecret")
-	if envJwtSecret != "" {
-		a.Api.JwtSecret = []byte(envJwtSecret)
-	} else {
-		_ = a.Api.SetJwtSecret()
-	}
-
 	if envPort := os.Getenv("PORT"); envPort != "" {
 		if parsedPort, err := strconv.Atoi(envPort); err == nil {
 			a.Api.Port = parsedPort
@@ -86,13 +81,8 @@ func (a *Application) setEnv() *Application {
 func (a *Application) setFlags() *Application {
 	flag.Int("port", a.Api.Port, "Api server port")
 	flag.StringVar(&a.Conf.Env, "env", internal.EnvDevelopment, "Envirement (Development|Staging|Production)")
-	jwtSec := flag.String("jwtSec", "", "Api's jwt Secret")
 	setConfig := flag.String("config", "", "config Dir")
 	flag.Parse()
-
-	if *jwtSec != "" {
-		a.Api.JwtSecret = []byte(*jwtSec)
-	}
 
 	if *setConfig != "" {
 		config.Setup(*setConfig, config.Config{Api: a.Api, App: a.Conf})

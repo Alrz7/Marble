@@ -2,6 +2,7 @@ import { fetch } from "@tauri-apps/plugin-http";
 import {
   AuthMethod,
   pgpProfile,
+  Token,
   User,
   UserConfig,
 } from "@internal/intrCmnTypes";
@@ -140,15 +141,44 @@ export async function onUserSignUp(
     newUser.config.id = user_id.value;
     await SetActiveUserId(newUser.config.id);
 
+    if (
+      !serverReqResult.value.accessToken ||
+      !serverReqResult.value.refreshToken
+    ) {
+      return err(
+        errEdtMessage(
+          commonErrors.failedTofetchData,
+          "failed to fetch access-token from server: returned Null for acessToken",
+        ),
+      );
+    }
+
+    const accessToken: Token = {
+      ...serverReqResult.value.accessToken,
+      expiry: new Date(serverReqResult.value.accessToken.expiry),
+    };
+
+    const refreshTokenObj: Token = {
+      ...serverReqResult.value.refreshToken,
+      expiry: new Date(serverReqResult.value.refreshToken.expiry),
+    };
+
     const { setAccessToken } = AppUser.getState();
     setAccessToken(serverReqResult.value.accessToken);
-    const res = await setUserTokens(
+
+    const resAccess = await setUserTokens(
       user_id.value,
       Master.value.localKey,
-      serverReqResult.value.accessToken,
-      serverReqResult.value.refreshToken,
+      accessToken,
     );
-    if (!res.ok) return err(res.error);
+    if (!resAccess.ok) return err(resAccess.error);
+
+    const resRefresh = await setUserTokens(
+      user_id.value,
+      Master.value.localKey,
+      refreshTokenObj,
+    );
+    if (!resRefresh.ok) return err(resRefresh.error);
 
     return ok(newUser);
   } finally {
@@ -192,8 +222,8 @@ async function onSendSignUpRequest(
     {
       id: number;
       display_id: string;
-      accessToken: string;
-      refreshToken: string;
+      accessToken: Token;
+      refreshToken: Token;
     },
     AppError
   > = await fromPromiseErr(

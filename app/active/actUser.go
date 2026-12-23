@@ -5,6 +5,7 @@ import (
 	"marble/app/users"
 	"marble/db"
 	"marble/internal"
+	"marble/internal/loggy"
 )
 
 /*
@@ -17,6 +18,7 @@ Session&signature verifiers will happen here.
 */
 type ActvUser struct {
 	*users.User
+	CurrentToken *users.Token
 	//...
 }
 
@@ -31,5 +33,19 @@ func GetActiveUser(ctx context.Context, userId internal.UserId) (*ActvUser, erro
 	if err != nil {
 		return nil, err
 	}
+	return &newActiveUser, nil
+}
+func GetActiveUserByToken(ctx context.Context, tokenScope users.TknScope, tokenType users.TknType, token users.Token) (*ActvUser, error) {
+	newActiveUser := ActvUser{}
+	var err error
+	user, exToken, err := db.AppModels.UserModel.GetForToken(ctx, tokenScope, tokenType, token.Plaintext)
+	if err != nil {
+		return nil, err
+	} else if exToken.IsRevoked {
+		return nil, loggy.NewAppErr(loggy.ErrUnauthorized)
+	}
+
+	newActiveUser.User = user
+	newActiveUser.CurrentToken = &token
 	return &newActiveUser, nil
 }

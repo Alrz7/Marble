@@ -11,55 +11,71 @@ import {
   err,
   errEdtMessage,
   fromPromiseErr,
-  newAppErr,
   ok,
   Result,
 } from "@internal/golog";
-import { AuthMethod, UserId } from "@internal/intrCmnTypes";
+import { AuthMethod, Token, UserId } from "@internal/intrCmnTypes";
 import { AppUser } from "../user/stateUser";
-import { jwtDecode } from "jwt-decode";
 import { AppState } from "@states/stateCommon";
 import { GetWrappingKeyByMethod } from "@enc/encMain";
 import { buildApiUrl } from "@internal/intrHelperfuncs";
+import { TokenScopes, TokenTypes } from "@internal/intrCmnVars";
+import { addNewNotification } from "@states/stateNotif";
 
-export function isJwtTokenExpiered(token: string): boolean {
-  const decoded = jwtDecode(token);
-  if (decoded.exp && decoded.exp < Math.floor(Date.now() / 1000)) return true;
-  return false;
+export function isTokenExpiered(token: Token): boolean {
+  if (!token || !token.expiry) return true;
+  const expTime = new Date(token.expiry).getTime();
+  return isNaN(expTime) || expTime <= Date.now();
 }
 
-export async function onGetUserAccessToken() {
-  const { currentUser, accessToken, setAccessToken } = AppUser.getState();
+export async function onGetUserAccessToken(): Promise<Token | null> {
+  var { currentUser, accessToken, setAccessToken } = AppUser.getState();
   if (!currentUser?.config) {
     addAppErrNotif(commonErrors.userNotValid);
     return null;
   }
 
-  if (accessToken != null && !isJwtTokenExpiered(accessToken)) {
+  if (accessToken != null && !isTokenExpiered(accessToken)) {
     return accessToken;
   } else {
-    const tokens = await getUserTokens(
+    const dbAccessToken = await getUserTokens(
       currentUser.config.id,
+      TokenScopes.TK_Authentication,
+      TokenTypes.TK_Temporary,
       currentUser.MasterKey,
     );
-    if (!tokens.ok) {
-      addAppErrNotif(tokens.error);
-      return null;
-    }
     if (
-      tokens.value.accessToken != null &&
-      !isJwtTokenExpiered(tokens.value.accessToken)
+      !dbAccessToken.ok &&
+      dbAccessToken.error.reason !== commonErrors.noRecordFound.reason
     ) {
-      setAccessToken(tokens.value.accessToken);
-      return tokens.value.accessToken;
-    } else if (
-      tokens.value.refreshToken != null &&
-      !isJwtTokenExpiered(tokens.value.refreshToken)
-    ) {
+      addAppErrNotif(dbAccessToken.error);
+      return null;
+    } else if (!dbAccessToken.ok || isTokenExpiered(dbAccessToken.value)) {
+      const refreshToken = await getUserTokens(
+        currentUser.config.id,
+        TokenScopes.TK_Authentication,
+        TokenTypes.TK_Refresh,
+        currentUser.MasterKey,
+      );
+      if (
+        !refreshToken.ok &&
+        refreshToken.error.reason !== commonErrors.noRecordFound.reason
+      ) {
+        addAppErrNotif(refreshToken.error);
+        return null;
+      } else if (!refreshToken.ok || isTokenExpiered(refreshToken.value)) {
+        addNewNotification(
+          "error",
+          "tokenExpired",
+          "Refresh Token is expired, please log out and sign in again...",
+        );
+        return null;
+      }
+
       const newAccessToken = await onRefreshUserTokens(
         currentUser.config.userId,
         currentUser.config.id,
-        tokens.value.refreshToken,
+        refreshToken.value,
         currentUser.MasterKey,
       );
       if (!newAccessToken.ok) {
@@ -68,27 +84,21 @@ export async function onGetUserAccessToken() {
       }
       setAccessToken(newAccessToken.value);
       return newAccessToken.value;
-    } else {
-      addAppErrNotif(
-        newAppErr(
-          "failedToGetToken",
-          "existing refreshToken are expired or null",
-        ),
-      );
     }
+    setAccessToken(dbAccessToken.value);
+    return dbAccessToken.value;
   }
-  return null;
 }
 
 export async function onRefreshUserTokens(
   userId: UserId, // this is user's Global Id
   user_id: number, // this is User's local (client-db) Id
-  refreshToken: string,
+  refreshToken: Token,
   masterkey: CryptoKey,
-): Promise<Result<string>> {
+): Promise<Result<Token>> {
   const body = JSON.stringify({
     userId: userId,
-    refreshToken: refreshToken,
+    refreshToken: refreshToken.plainText,
   });
   const { serverUrl } = AppState.getState();
   if (!serverUrl)
@@ -105,34 +115,40 @@ export async function onRefreshUserTokens(
     }),
     commonErrors.failedTofetchData,
   );
-  if (!response.ok) return err(response.error);
-  const Result: {
-    refreshToken: string | null;
-    accessToken: string | null;
-    error: boolean;
-    message: string | null;
-  } = await response.value.json();
-  if (Result.error && Result.message)
-    return err(errEdtMessage(commonErrors.failedTofetchData, Result.message));
 
-  if (Result.accessToken == null)
+  if (!response.ok) return err(response.error);
+  const rawResult = await response.value.json();
+  if (rawResult.error && rawResult.message)
+    return err(
+      errEdtMessage(commonErrors.failedTofetchData, rawResult.message),
+    );
+
+  if (!rawResult.accessToken || !rawResult.refreshToken) {
     return err(
       errEdtMessage(
         commonErrors.failedTofetchData,
         "failed to fetch access-token from server: returned Null for acessToken",
       ),
     );
-
-  if (Result.refreshToken != null) {
-    const res = await setUserTokens(
-      user_id,
-      masterkey,
-      Result.accessToken,
-      Result.refreshToken,
-    );
-    if (!res.ok) return err(res.error);
   }
-  return ok(Result.accessToken);
+
+  const accessToken: Token = {
+    ...rawResult.accessToken,
+    expiry: new Date(rawResult.accessToken.expiry),
+  };
+
+  const refreshTokenObj: Token = {
+    ...rawResult.refreshToken,
+    expiry: new Date(rawResult.refreshToken.expiry),
+  };
+
+  const resAccess = await setUserTokens(user_id, masterkey, accessToken);
+  if (!resAccess.ok) return err(resAccess.error);
+
+  const resRefresh = await setUserTokens(user_id, masterkey, refreshTokenObj);
+  if (!resRefresh.ok) return err(resRefresh.error);
+
+  return ok(accessToken);
 }
 
 export async function updateUserAuthentication(
