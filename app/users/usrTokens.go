@@ -183,7 +183,8 @@ func (m UserModel) GetForToken(
 			u.session_last_seq,
 			t.id,
 			t.family_id,
-			t.is_revoked
+			t.is_revoked,
+			t.expiry
 		FROM users u
 		INNER JOIN tokens t
 			ON u.id = t.user_id
@@ -211,6 +212,7 @@ func (m UserModel) GetForToken(
 		&token.Id,
 		&token.FamilyId,
 		&token.IsRevoked,
+		&token.Expiry,
 	)
 
 	if err != nil {

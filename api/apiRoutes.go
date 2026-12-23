@@ -1,18 +1,30 @@
 package api
 
 import (
+	"io/fs"
 	"marble/app/active"
+	web "marble/client"
 	"marble/internal/loggy"
 	"net/http"
+	"strings"
 
 	"github.com/julienschmidt/httprouter"
 )
 
-func (api *ApiConfig) routes() http.Handler {
-
+func (api *ApiConfig) routes() (http.Handler, error) {
 	router := httprouter.New()
 
-	router.HandlerFunc(http.MethodGet, "/", api.HandleHome)
+	webFS, err := fs.Sub(web.WebFs, "marble-web/dist")
+	if err != nil {
+		return nil, err
+	}
+
+	router.NotFound = spaHandler(webFS)
+
+	router.GET("/", func(w http.ResponseWriter, r *http.Request, _ httprouter.Params) {
+		spaHandler(webFS).ServeHTTP(w, r)
+	})
+
 	router.HandlerFunc(http.MethodPost, "/auth/signup", api.HandleSignUp)
 	router.HandlerFunc(http.MethodPost, "/auth/login", api.handleSignIn)
 	router.HandlerFunc(http.MethodPost, "/auth/refresh", api.HandleRefreshTokens)
@@ -21,7 +33,7 @@ func (api *ApiConfig) routes() http.Handler {
 	router.HandlerFunc(http.MethodDelete, "/account/delete", api.HandleDeleteAccount)
 	router.HandlerFunc(http.MethodGet, "/actv", api.HandleWebSocket)
 
-	return api.recoverPanic(api.rateLimit(router))
+	return api.recoverPanic(api.cors(api.rateLimit(router))), nil
 }
 
 func (api *ApiConfig) HandleHome(w http.ResponseWriter, r *http.Request) {
@@ -31,6 +43,23 @@ func (api *ApiConfig) HandleHome(w http.ResponseWriter, r *http.Request) {
 	}
 	api.HealthStatus(w, r)
 	// w.Write([]byte("-Marble-"))
+}
+
+func spaHandler(fsys fs.FS) http.Handler {
+	fileServer := http.FileServer(http.FS(fsys))
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(r.URL.Path, "/")
+
+		if path != "" {
+			if _, err := fs.Stat(fsys, path); err == nil {
+				fileServer.ServeHTTP(w, r)
+				return
+			}
+		}
+
+		http.ServeFileFS(w, r, fsys, "index.html")
+	})
 }
 
 func (api *ApiConfig) HealthStatus(w http.ResponseWriter, r *http.Request) {

@@ -3,7 +3,7 @@ package app
 import (
 	"database/sql"
 	"flag"
-	"marble/app/api"
+	"marble/api"
 	"marble/app/users"
 	"marble/config"
 	"marble/db"

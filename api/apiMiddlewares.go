@@ -32,6 +32,14 @@ func (api ApiConfig) rateLimit(next http.Handler) http.Handler {
 		})
 	}
 
+	rps, burst := api.Limiter.Rps, api.Limiter.Burst
+	if rps <= 0 {
+		rps = 2
+	}
+	if burst <= 0 {
+		burst = 4
+	}
+
 	var (
 		mu      *sync.RWMutex = &sync.RWMutex{}
 		clients               = make(map[string]*client)
@@ -53,11 +61,20 @@ func (api ApiConfig) rateLimit(next http.Handler) http.Handler {
 	}()
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Static app files must not spend the API rate-limit budget, otherwise
+		// the wasm/font requests get a 429 JSON body and the client fails to boot.
+		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			if r.URL.Path != "/actv" {
+				next.ServeHTTP(w, r)
+				return
+			}
+		}
+
 		ip := realip.FromRequest(r)
 		mu.Lock()
 
 		if _, found := clients[ip]; !found {
-			clients[ip] = &client{limiter: rate.NewLimiter(2, 4)}
+			clients[ip] = &client{limiter: rate.NewLimiter(rate.Limit(rps), burst)}
 		}
 
 		clients[ip].lastSeen = time.Now()
@@ -69,6 +86,22 @@ func (api ApiConfig) rateLimit(next http.Handler) http.Handler {
 		}
 
 		mu.Unlock()
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (api *ApiConfig) cors(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Origin") != "" {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			w.Header().Set("Access-Control-Max-Age", "600")
+		}
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
 }

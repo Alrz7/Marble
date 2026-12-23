@@ -116,6 +116,7 @@ export const addAppErrNotif = (
   err: AppError,
   type: NotifType = "error",
 ): void => {
+  console.error(type, err.reason, err.message);
   addNewNotification(type, err.reason, err.message);
 };
 

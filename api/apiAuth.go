@@ -134,6 +134,7 @@ func (api *ApiConfig) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		DisplayId string `json:"username"`
 		Password  string `json:"password"`
 	}
+	
 	err := api.readJson(w, r, &entry)
 	if err != nil {
 		api.badRequestResponse(w, r, loggy.Get(err).SetReason(loggy.ErrBadRequest).SetMessage("error while computing request body"))

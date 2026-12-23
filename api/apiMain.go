@@ -43,16 +43,21 @@ type mailerConf struct {
 	SmtpSender   string `koanf:"smtp-sender"`
 }
 
-func (api *ApiConfig) Serve() {
+func (api *ApiConfig) Serve() error {
+
+	routers, err := api.routes()
+	if err != nil {
+		return err
+	}
+
 	srv := &http.Server{
 		Addr:         fmt.Sprintf(":%d", api.Port),
-		Handler:      api.routes(),
+		Handler:      routers,
 		IdleTimeout:  time.Minute,
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 30 * time.Second,
 	}
 	api.wg = &sync.WaitGroup{}
-	var err error
 
 	if api.MailerConf.Enabled {
 		api.mailer, err = mailer.New(api.MailerConf.SmtpHost, api.MailerConf.SmtpPort, api.MailerConf.SmtpUserName, api.MailerConf.SmtpPassword, api.MailerConf.SmtpSender, api.MailerConf.Env)
@@ -79,6 +84,7 @@ func (api *ApiConfig) Serve() {
 	}
 
 	loggy.NewAppInfo("stopped server").AddParam("addr", srv.Addr).Log()
+	return nil
 }
 
 func (api *ApiConfig) manageSignals(srv *http.Server, shutdownError chan *loggy.AppLog) {

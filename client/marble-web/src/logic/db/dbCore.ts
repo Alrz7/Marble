@@ -1,6 +1,6 @@
 import initSqlJs, { type Database, type SqlValue } from "sql.js";
 import sqlWasmUrl from "sql.js/dist/sql-wasm.wasm?url";
-import { MG1 } from "./dbMigrations";
+import { MG1, SCHEMA_VERSION } from "./dbMigrations";
 import { commonErrors, err, fromPromiseErr, ok, Result } from "@internal/golog";
 
 export interface WebDB {
@@ -15,7 +15,7 @@ let Initting: boolean = false;
 let sqlDb: Database | null = null;
 
 // --- persistence: the whole sqlite file lives as bytes in IndexedDB ---
-const IDB_NAME = "marble-web";
+const IDB_NAME = "marble-web-v2";
 const STORE = "kv";
 const DB_KEY = "app.db";
 
@@ -74,6 +74,9 @@ function requireDb(): Database {
 }
 
 export async function InitAndMigrate() {
+  if (beenInited && sqlDb) {
+    return ok(undefined);
+  }
   if (Initting) {
     while (Initting) {
       await new Promise((resolve) => setTimeout(resolve, 50));
@@ -81,30 +84,52 @@ export async function InitAndMigrate() {
     return;
   }
   Initting = true;
+  try {
+    const load = await LoadDb();
+    if (!load.ok) {
+      return err(load.error);
+    }
 
-  const load = await LoadDb();
-  if (!load.ok) {
+    db = load.value;
+
+    const res = await db.select<{ user_version: number }[]>(
+      "PRAGMA user_version;",
+    );
+    const currentVersion = res[0]?.user_version ?? 0;
+
+    // Run the idempotent schema on every startup so a partial/old local DB gets
+    // its missing tables back instead of failing with "no such table".
+    await db.execute(MG1);
+    if (currentVersion < SCHEMA_VERSION) {
+      await db.execute(`PRAGMA user_version = ${SCHEMA_VERSION};`);
+    }
+    await saveBytes(requireDb().export());
+    beenInited = true;
+    return ok(undefined);
+  } catch (e) {
+    return err({
+      ...commonErrors.dbConnectionFailed,
+      message: `db init failed: ${e instanceof Error ? e.message : String(e)}`,
+    });
+  } finally {
     Initting = false;
-    return err(load.error);
   }
+}
 
-  db = load.value;
+// sql.js only binds Uint8Array blobs; ArrayBuffer has no `.length` and throws
+// "unknown type". Tauri's sqlite plugin accepted ArrayBuffer, so normalize both.
+function bindParam(v: unknown): SqlValue {
+  if (v instanceof ArrayBuffer) return new Uint8Array(v);
+  if (ArrayBuffer.isView(v))
+    return new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  return v as SqlValue;
+}
 
-  const res = await db.select<{ user_version: number }[]>(
-    "PRAGMA user_version;",
-  );
-  let currentVersion = res[0]?.user_version;
-
-  switch (currentVersion) {
-    case 0:
-      await db.execute(MG1);
-      await db.execute("PRAGMA user_version = 1;");
-      currentVersion = 1;
-      break;
-  }
-  Initting = false;
-  beenInited = true;
-  return ok(undefined);
+// sql.js binds an array by placeholder order, not by the $N number like
+// Tauri's sqlite plugin did. `UPDATE ... SET a=$2 WHERE id=$1` would bind the
+// id to a and the value to id. Rewrite $N to ?N so binding honors the index.
+function bindSql(sql: string): string {
+  return sql.replace(/\$(\d+)/g, "?$1");
 }
 
 async function LoadDb(): Promise<Result<WebDB>> {
@@ -124,9 +149,9 @@ async function LoadDb(): Promise<Result<WebDB>> {
 
   const api: WebDB = {
     async select<T>(sql: string, params: unknown[] = []): Promise<T> {
-      const stmt = requireDb().prepare(sql);
+      const stmt = requireDb().prepare(bindSql(sql));
       try {
-        if (params.length > 0) stmt.bind(params as SqlValue[]);
+        if (params.length > 0) stmt.bind(params.map(bindParam) as SqlValue[]);
         const rows: unknown[] = [];
         while (stmt.step()) rows.push(stmt.getAsObject());
         // callers also run INSERT/UPDATE ... RETURNING through select()
@@ -140,8 +165,9 @@ async function LoadDb(): Promise<Result<WebDB>> {
       const d = requireDb();
       // shortcut: sql.js runs only the FIRST statement when given a params
       // array, so the multi-statement migration must take the no-params path.
-      if (params.length > 0) d.run(sql, params as SqlValue[]);
-      else d.run(sql);
+      const q = bindSql(sql);
+      if (params.length > 0) d.run(q, params.map(bindParam) as SqlValue[]);
+      else d.run(q);
       schedulePersist();
     },
   };

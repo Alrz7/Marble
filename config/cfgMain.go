@@ -1,7 +1,6 @@
 package config
 
-import "marble/app/api"
-
+import "marble/api"
 
 type Config struct {
 	App *App           `koanf:"app"`

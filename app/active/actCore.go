@@ -80,8 +80,8 @@ func manageHandler(Request *Request) {
 		return
 	}
 
-	if !Request.user.CurrentToken.Expiry.Before(time.Now()) {
-		actErrorResponse(Request.conn, "TokenExpired", "Active Toknen Expired")
+	if Request.user.CurrentToken.Expiry.Compare(time.Now()) != 1 {
+		actErrorResponse(Request.conn, loggy.ErrExpiredToken, "Active Toknen Expired")
 		return
 	}
 

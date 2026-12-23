@@ -1,5 +1,9 @@
-export const MG1 = `--sql
-CREATE TABLE users (
+export const SCHEMA_VERSION = 1;
+
+// Idempotent schema. Every statement can be re-run safely so a missing table
+// in an old/partial IndexedDB database gets repaired without wiping users.
+export const MG1 = `
+CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id BLOB NOT NULL,
     display_id BLOB NOT NULL,
@@ -15,14 +19,14 @@ CREATE TABLE users (
     profile_avatar BLOB
 );
 
-CREATE TABLE pgp_profile (
+CREATE TABLE IF NOT EXISTS pgp_profile (
     user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     private_key BLOB NOT NULL,
     public_key BLOB NOT NULL,
     revocation_certificate BLOB NOT NULL
 );
 
-CREATE TABLE audience (
+CREATE TABLE IF NOT EXISTS audience (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id BLOB NOT NULL,
     display_id BLOB NOT NULL,
@@ -32,7 +36,7 @@ CREATE TABLE audience (
     profile_avatar BLOB
 );
 
-CREATE TABLE session (
+CREATE TABLE IF NOT EXISTS session (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     seq INTEGER NOT NULL,
     session_id BLOB NOT NULL,
@@ -41,7 +45,7 @@ CREATE TABLE session (
     message_sequence INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE TABLE message (
+CREATE TABLE IF NOT EXISTS message (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     seq INTEGER NOT NULL,
     session_id INTEGER NOT NULL REFERENCES session(id) ON DELETE CASCADE,
@@ -52,7 +56,7 @@ CREATE TABLE message (
     status BLOB NOT NULL
 );
 
-CREATE TABLE app_settings (
+CREATE TABLE IF NOT EXISTS app_settings (
     key TEXT PRIMARY KEY,
     value INTEGER NOT NULL
 );
@@ -66,5 +70,5 @@ CREATE TABLE IF NOT EXISTS tokens (
     UNIQUE(user_id, scope, type)
 );
 
-INSERT INTO app_settings (key, value) VALUES ('active_user_id', -1);
+INSERT OR IGNORE INTO app_settings (key, value) VALUES ('active_user_id', -1);
 `;
