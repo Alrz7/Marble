@@ -1,4 +1,5 @@
-client/
+client/Marble/
 tmp/
 .vscode/
 .git/
+.env

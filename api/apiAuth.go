@@ -50,11 +50,17 @@ func (api *ApiConfig) HandleSignUp(w http.ResponseWriter, r *http.Request) {
 	}
 
 	authKeyHash, err := enc.HashUserAuthKey(entry.AuthKey)
+	if err != nil {
+		api.serverErrorResponse(w, r, loggy.Get(err).SetMessage("error while creating user").SetReason(loggy.ErrInternalServer))
+		return
+	}
 
-	subctx, cancel := context.WithTimeout(r.Context(), time.Second*3)
+	ctx, cancel := context.WithTimeout(r.Context(), time.Second*15)
 	defer cancel()
 
+	subctx, cancel := context.WithTimeout(ctx, time.Second*5)
 	err = newUser.Save(subctx, db.AppModels.UserModel, authKeyHash, db.AppModels.ProfileModel)
+	cancel()
 	if err != nil {
 		AppErr := loggy.Get(err)
 		switch AppErr.Reason {
@@ -66,21 +72,26 @@ func (api *ApiConfig) HandleSignUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// err = newUser.fakeSave()
-
+	subctx, cancel = context.WithTimeout(ctx, time.Second*5)
 	refreshToken, err := newUser.GenRefreshToken(subctx, db.Global, nil)
+	cancel()
 	if err != nil {
 		api.serverErrorResponse(w, r, loggy.Get(err).SetMessage("error while getting new User Refresh Token").SetReason(loggy.ErrInternalServer))
 		return
 	}
 
+	subctx, cancel = context.WithTimeout(ctx, time.Second*5)
 	accessToken, err := newUser.GenAccessToken(subctx, db.AppModels.TokenModel, refreshToken.FamilyId)
+	cancel()
 	if err != nil {
 		api.serverErrorResponse(w, r, loggy.Get(err).SetMessage("error while getting new User Auth Token").SetReason(loggy.ErrInternalServer))
 		return
 	}
 
 	if needToActive {
+		subctx, cancel = context.WithTimeout(ctx, time.Second*5)
 		activeToken, err := newUser.GenActiveToken(subctx, db.AppModels.TokenModel)
+		cancel()
 		if err != nil {
 			api.serverErrorResponse(w, r, loggy.Get(err).SetMessage("error while getting new User activation Token").SetReason(loggy.ErrInternalServer))
 			return
@@ -111,6 +122,7 @@ func (api *ApiConfig) HandleSignUp(w http.ResponseWriter, r *http.Request) {
 			api.serverErrorResponse(w, r, loggy.Get(err).SetReason(loggy.ErrInternalServer))
 			return
 		}
+		return
 	}
 
 	response := envelope{
@@ -134,7 +146,7 @@ func (api *ApiConfig) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		DisplayId string `json:"username"`
 		Password  string `json:"password"`
 	}
-	
+
 	err := api.readJson(w, r, &entry)
 	if err != nil {
 		api.badRequestResponse(w, r, loggy.Get(err).SetReason(loggy.ErrBadRequest).SetMessage("error while computing request body"))
@@ -151,10 +163,12 @@ func (api *ApiConfig) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	subctx, cancel := context.WithTimeout(r.Context(), time.Second*3)
+	ctx, cancel := context.WithTimeout(r.Context(), time.Second*15)
 	defer cancel()
 
+	subctx, cancel := context.WithTimeout(ctx, time.Second*5)
 	existingUser, err := db.AppModels.UserModel.GetByDisplayId(subctx, entry.DisplayId)
+	cancel()
 	if err != nil {
 		AppErr := loggy.Get(err)
 		switch AppErr.Reason {
@@ -166,7 +180,9 @@ func (api *ApiConfig) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	subctx, cancel = context.WithTimeout(ctx, time.Second*5)
 	userExistingAuthHash, err := db.AppModels.UserModel.GetUserAuthHash(subctx, existingUser.Id)
+	cancel()
 	if err != nil {
 		api.serverErrorResponse(w, r, loggy.Get(err))
 		return
@@ -178,13 +194,17 @@ func (api *ApiConfig) handleSignIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	subctx, cancel = context.WithTimeout(ctx, time.Second*5)
 	refreshToken, err := existingUser.GenRefreshToken(subctx, db.Global, nil)
+	cancel()
 	if err != nil {
 		api.serverErrorResponse(w, r, loggy.Get(err).SetMessage("error while getting new User Refresh Token").SetReason(loggy.ErrInternalServer))
 		return
 	}
 
+	subctx, cancel = context.WithTimeout(ctx, time.Second*5)
 	accessToken, err := existingUser.GenAccessToken(subctx, db.AppModels.TokenModel, refreshToken.FamilyId)
+	cancel()
 	if err != nil {
 		api.serverErrorResponse(w, r, loggy.Get(err).SetMessage("error while getting new User Auth Token").SetReason(loggy.ErrInternalServer))
 		return

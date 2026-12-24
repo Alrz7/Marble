@@ -19,8 +19,8 @@ type Models struct {
 var AppModels Models
 var Global *sql.DB
 
-func InitModels() (*sql.DB, *Models, error) {
-	db, err := DefaulfConfig.connect()
+func InitModels(c *DbConfig) (*sql.DB, *Models, error) {
+	db, err := c.connect()
 	if err != nil {
 		return nil, nil, err
 	}
