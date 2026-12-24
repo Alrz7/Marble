@@ -1,7 +1,7 @@
 package config
 
 import (
-	"marble/api"
+	"marble/app/api"
 	"marble/db"
 )
 
