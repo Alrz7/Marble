@@ -87,28 +87,13 @@ export function getTimeString(dateTime: Date) {
   }).format(dateTime);
 }
 
-export function buildApiUrl(baseUrl: string, path: string): string {
-  const cleanBase = baseUrl.replace(/\/+$/, "");
-  const cleanPath = path.replace(/^\/+/, "");
-  return `${cleanBase}/${cleanPath}`;
+// The web client is served from the same origin as the Go backend, so API
+// calls use relative paths (Vite proxies them to :6280 in dev).
+export function buildApiUrl(path: string): string {
+  return "/" + path.replace(/^\/+/, "");
 }
 
-export function buildWsUrl(baseUrl: string, path: string): string {
-  if (!baseUrl) return "";
-
-  let cleanBase = baseUrl.trim().replace(/\/+$/, "");
-  const cleanPath = path.trim().replace(/^\/+/, "");
-
-  if (cleanBase.startsWith("https://")) {
-    cleanBase = cleanBase.replace(/^https:\/\//, "wss://");
-  } else if (cleanBase.startsWith("http://")) {
-    cleanBase = cleanBase.replace(/^http:\/\//, "ws://");
-  } else if (
-    !cleanBase.startsWith("ws://") &&
-    !cleanBase.startsWith("wss://")
-  ) {
-    cleanBase = `wss://${cleanBase}`;
-  }
-
-  return `${cleanBase}/${cleanPath}`;
+export function buildWsUrl(path: string): string {
+  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${window.location.host}${buildApiUrl(path)}`;
 }

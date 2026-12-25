@@ -8,8 +8,7 @@ import {
   Key,
   Loader2,
 } from "lucide-react";
-import { AuthMethod } from "@internal/intrCmnTypes";
-import { loadConfigByMethod } from "../../../logic/user/usrLoaders";
+import { loadConfigWithPassphrase } from "../../../logic/user/usrLoaders";
 import { commonErrors, flowExpectedErrOrNotif } from "@internal/golog";
 import { AppUser } from "../../../logic/user/stateUser";
 import { onLogOut } from "@auth/athUserSignIn";
@@ -17,15 +16,10 @@ import { openConnection } from "@active/actWsRouter";
 
 interface PassphraseViewProps {
   user_id: number;
-  authMethod: AuthMethod;
   onForgot: () => void;
 }
 
-export function PassphraseView({
-  user_id,
-  onForgot,
-  authMethod,
-}: PassphraseViewProps) {
+export function PassphraseView({ user_id, onForgot }: PassphraseViewProps) {
   const { setUserData } = AppUser();
   const [passphrase, setPassphrase] = useState("");
   const [passphraseError, setpassphraseError] = useState<string | null>(null);
@@ -36,11 +30,7 @@ export function PassphraseView({
     e.preventDefault();
     try {
       setIsLoading(true);
-      const userData = await loadConfigByMethod(
-        user_id,
-        authMethod,
-        passphrase,
-      );
+      const userData = await loadConfigWithPassphrase(user_id, passphrase);
       if (!userData.ok) {
         flowExpectedErrOrNotif(userData.error, {
           [commonErrors.decryptionFailed.reason]: () => {

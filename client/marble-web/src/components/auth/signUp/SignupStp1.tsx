@@ -1,7 +1,6 @@
-import { validateAndCleanServerUrl } from "@auth/authHelpers";
 import { stateSignUp } from "@states/stateAuth";
-import { User, AlertCircle, Server } from "lucide-react";
-import { useEffect, useState } from "react";
+import { User, AlertCircle } from "lucide-react";
+import { useState } from "react";
 
 export default function SignupStp1() {
   const {
@@ -12,22 +11,12 @@ export default function SignupStp1() {
     setUsername,
     email,
     setEmail,
-    serverUrl,
-    setServerUrl,
   } = stateSignUp();
-  const [serverError, setServerError] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
 
   const isValidEmail =
     !email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const showError = touched && email.length > 0 && !isValidEmail;
-
-  useEffect(() => {
-    const isUrlLegit = validateAndCleanServerUrl(serverUrl);
-    if (isUrlLegit.error !== undefined) {
-      setServerError(isUrlLegit.error);
-    }
-  }, [serverUrl]);
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -40,41 +29,7 @@ export default function SignupStp1() {
 
       <div className="space-y-5">
         <div>
-          <div>
-            <label className="block text-xs font-medium text-white/70 mb-2 pl-1">
-              Server Address
-            </label>
-            <div className="relative">
-              <Server
-                className={`absolute left-4 top-3.5 w-4 h-4 transition-colors ${
-                  serverError ? "text-red-400" : "text-white/40"
-                }`}
-              />
-              <input
-                type="text"
-                placeholder="http://localhost:6280 or https://api.example.com"
-                value={serverUrl}
-                onChange={(e) => {
-                  setServerUrl(e.target.value);
-                  setServerError(null);
-                }}
-                className={`w-full pl-11 pr-4 py-2 rounded-2xl text-md transition-all focus:outline-none ${
-                  serverError
-                    ? "bg-red-500/10 border border-red-500/50 text-red-200 placeholder:text-red-300/30 focus:border-red-500 focus:bg-red-500/15"
-                    : "bg-white/5 border border-white/10 text-white placeholder:text-white/30 focus:border-white/30 focus:bg-white/[0.07]"
-                }`}
-                required
-              />
-            </div>
-            {serverError && (
-              <p className="flex items-center gap-1.5 text-xs text-red-400 mt-1.5 pl-1">
-                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>{serverError}</span>
-              </p>
-            )}
-          </div>
-
-          <label className="block text-xs font-medium text-foreground mb-2 mt-3.5">
+          <label className="block text-xs font-medium text-foreground mb-2">
             Display Name
           </label>
           <div className="relative">
@@ -146,7 +101,7 @@ export default function SignupStp1() {
 
       <button
         type="button"
-        disabled={!name || !username || !email || serverError !== null}
+        disabled={!name || !username || !email}
         onClick={() => {
           if (isValidEmail) setStep(2);
         }}

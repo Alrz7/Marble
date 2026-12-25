@@ -6,11 +6,10 @@ import {
   fromThrowableErr,
   ok,
 } from "@internal/golog";
-import { AuthMethod } from "@internal/intrCmnTypes";
 import { AppUser } from "@user/stateUser";
 import { create } from "zustand";
 
-type Configurations = "authMethod" | "dailyPassPhrase" | null;
+type Configurations = "dailyPassPhrase" | null;
 type configurationProps = {
   confState: Configurations;
   setConfStates: (state: Configurations) => void;
@@ -25,16 +24,12 @@ type fontSizes = "small" | "medium" | "large";
 
 interface settingData {
   runOnStartup: boolean;
-  serverUrl: string;
-  authMethod: AuthMethod;
   theme: Themes;
   fontFamily: string;
   fontSize: fontSizes;
 }
 interface SettingsState extends settingData {
   setRunOnStartup: (val: boolean) => void;
-  setSettingServerUrl: (val: string) => void;
-  setAuthMethod: (val: SettingsState["authMethod"]) => void;
   setTheme: (val: SettingsState["theme"]) => void;
   setFontFamily: (val: string) => void;
   setFontSize: (val: SettingsState["fontSize"]) => void;
@@ -43,8 +38,6 @@ interface SettingsState extends settingData {
 
 const initialStates: settingData = {
   runOnStartup: false,
-  serverUrl: "",
-  authMethod: "password" as AuthMethod,
   theme: "system" as Themes,
   fontFamily: "Inter, sans-serif",
   fontSize: "medium" as fontSizes,
@@ -54,8 +47,6 @@ export const settingState = create<SettingsState>((set) => ({
   ...initialStates,
 
   setRunOnStartup: (runOnStartup) => set({ runOnStartup }),
-  setSettingServerUrl: (serverUrl) => set({ serverUrl }),
-  setAuthMethod: (authMethod) => set({ authMethod }),
   setTheme: (theme) => set({ theme }),
   setFontFamily: (fontFamily) => set({ fontFamily }),
   setFontSize: (fontSize) => set({ fontSize }),
@@ -84,13 +75,19 @@ export async function resetSettingsToLastRecord() {
 
 export async function loadSettingFromSaved(savedString: string) {
   const lastSaved = fromThrowableErr(
-    (): settingData => JSON.parse(savedString),
+    (): Record<string, unknown> => JSON.parse(savedString),
     commonErrors.conversionFailed,
   );
   if (!lastSaved.ok) return err(lastSaved.error);
-  settingState.setState(lastSaved.value);
 
-  lastSavedRecord = { ...lastSaved.value };
+  // Only read current keys: older blobs may still contain serverUrl/authMethod.
+  const record = { ...initialStates };
+  for (const key of Object.keys(initialStates) as (keyof settingData)[]) {
+    if (key in lastSaved.value) (record as any)[key] = lastSaved.value[key];
+  }
+  settingState.setState(record);
+
+  lastSavedRecord = { ...record };
   return ok(undefined);
 }
 

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { User, Key, Loader2, Server, AlertCircle } from "lucide-react";
+import React, { useState } from "react";
+import { User, Key, Loader2, AlertCircle } from "lucide-react";
 import { stateLogin } from "@states/stateAuth";
 import { onUserSignIn } from "@auth/athUserSignIn";
 import {
@@ -8,7 +8,6 @@ import {
   notifUnExpectedErr,
 } from "@internal/golog";
 import { AppUser } from "../../../logic/user/stateUser";
-import { validateAndCleanServerUrl } from "@auth/authHelpers";
 
 export function LoginMain() {
   const {
@@ -19,27 +18,17 @@ export function LoginMain() {
     isLoading,
     setIsLoading,
     resetLoginStore,
-    serverUrl,
-    setServerUrl,
   } = stateLogin();
 
   const { setUserData } = AppUser();
-  const [serverError, setServerError] = useState<string | null>(null);
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const isUrlLegit = validateAndCleanServerUrl(serverUrl);
-    if (isUrlLegit.error !== undefined) {
-      setServerError(isUrlLegit.error);
-    }
-  }, [serverUrl]);
 
   const handleServerLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
 
-    const res = await onUserSignIn(serverUrl, username, password);
+    const res = await onUserSignIn(username, password);
     try {
       if (!res.ok) {
         if (
@@ -64,10 +53,6 @@ export function LoginMain() {
       resetLoginStore();
       setIsLoading(false);
     }
-    // setTimeout(() => {
-    //   setIsLoading(false);
-    //   setStep(2);
-    // }, 1000);
   };
   return (
     <form
@@ -84,40 +69,6 @@ export function LoginMain() {
       </div>
 
       <div className="space-y-4">
-        <div>
-          <label className="block text-xs font-medium text-white/70 mb-2 pl-1">
-            Server Address
-          </label>
-          <div className="relative">
-            <Server
-              className={`absolute left-4 top-3.5 w-4 h-4 transition-colors ${
-                serverError ? "text-red-400" : "text-white/40"
-              }`}
-            />
-            <input
-              type="text"
-              placeholder="http://localhost:6280 or https://api.example.com"
-              value={serverUrl}
-              onChange={(e) => {
-                setServerUrl(e.target.value);
-                setServerError(null);
-              }}
-              className={`w-full pl-11 pr-4 py-3 rounded-2xl text-sm transition-all focus:outline-none ${
-                serverError
-                  ? "bg-red-500/10 border border-red-500/50 text-red-200 placeholder:text-red-300/30 focus:border-red-500 focus:bg-red-500/15"
-                  : "bg-white/5 border border-white/10 text-white placeholder:text-white/30 focus:border-white/30 focus:bg-white/[0.07]"
-              }`}
-              required
-            />
-          </div>
-          {serverError && (
-            <p className="flex items-center gap-1.5 text-xs text-red-400 mt-1.5 pl-1">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              <span>{serverError}</span>
-            </p>
-          )}
-        </div>
-
         <div>
           <label className="block text-xs font-medium text-white/70 mb-2 pl-1">
             Username
@@ -189,7 +140,7 @@ export function LoginMain() {
 
       <button
         type="submit"
-        disabled={isLoading || !username || !password || serverError !== null}
+        disabled={isLoading || !username || !password}
         className="w-full flex items-center justify-center py-3.5 bg-white text-black rounded-2xl text-sm font-semibold hover:bg-white/90 transition-all disabled:opacity-50 disabled:cursor-not-allowed mt-4 shadow-[0_0_20px_rgba(255,255,255,0.1)]"
       >
         {isLoading ? (

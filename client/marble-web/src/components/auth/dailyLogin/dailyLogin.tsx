@@ -2,16 +2,9 @@ import { useState } from "react";
 import { Shield } from "lucide-react";
 import { PassphraseView } from "./PassphraseView";
 import { RecoveryView } from "./RecoveryView";
-import { AuthMethod } from "@internal/intrCmnTypes";
 import Notification from "../../Notification";
 
-export default function DayilyLoginScreen({
-  user_id,
-  authMethod,
-}: {
-  user_id: number;
-  authMethod: AuthMethod;
-}) {
+export default function DayilyLoginScreen({ user_id }: { user_id: number }) {
   const [view, setView] = useState<"passphrase" | "recovery">("passphrase");
 
   return (
@@ -63,7 +56,6 @@ export default function DayilyLoginScreen({
             <PassphraseView
               onForgot={() => setView("recovery")}
               user_id={user_id}
-              authMethod={authMethod}
             />
           ) : (
             <RecoveryView user_id={user_id} onBack={() => setView("passphrase")} />

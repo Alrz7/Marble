@@ -4,7 +4,6 @@ import { stateLogin } from "@states/stateAuth";
 import { LoginMain } from "./LoginMain";
 import Notification from "../../Notification";
 import { settingConfigurations } from "@states/stateSettings";
-import { UpdateAuthMethod } from "../update/UpdateAuthMethod";
 import { UpdateDailyPass } from "../update/UpdateDailyPass";
 
 export default function LoginScreen({
@@ -93,12 +92,8 @@ export default function LoginScreen({
                 <button
                   type="button"
                   onClick={() => {
-                    if (confState == "dailyPassPhrase") {
-                      setConfStates("authMethod");
-                    } else {
-                      setConfStates(null);
-                      resetLoginStore();
-                    }
+                    setConfStates(null);
+                    resetLoginStore();
                   }}
                   className="p-1.5 rounded-lg hover:bg-white/5 text-muted-foreground hover:text-foreground transition-colors mr-1"
                 >
@@ -106,29 +101,14 @@ export default function LoginScreen({
                 </button>
               )}
               <span className="text-sm font-semibold  tracking-wider text-muted-foreground">
-                {confState == "dailyPassPhrase" ? "Change Auth-Method" : "Go back"}
+                Go back
               </span>
             </div>
             <div className="flex gap-1.5">
-              {[1, 2].map((i) => (
-                <div
-                  key={i}
-                  className={`h-1 rounded-full transition-all duration-300 ${
-                    (i === 1 && confState == "authMethod") ||
-                    (i === 2 && confState == "dailyPassPhrase")
-                      ? "w-6 bg-primary"
-                      : (i === 1 && confState == "dailyPassPhrase") ||
-                          (i === 2 && confState == "authMethod")
-                        ? "w-2 bg-primary/40"
-                        : "w-2 bg-white/10"
-                  }`}
-                />
-              ))}
+              <div className="h-1 w-6 rounded-full bg-primary transition-all duration-300" />
             </div>
           </div>
-          {confState == "authMethod" ? (
-            <UpdateAuthMethod />
-          ) : confState == "dailyPassPhrase" ? (
+          {confState == "dailyPassPhrase" ? (
             <UpdateDailyPass />
           ) : (
             step === 1 && <LoginMain />

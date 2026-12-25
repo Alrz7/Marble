@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 // Idempotent schema. Every statement can be re-run safely so a missing table
 // in an old/partial IndexedDB database gets repaired without wiping users.
@@ -14,7 +14,6 @@ CREATE TABLE IF NOT EXISTS users (
     encrypted_master_key BLOB NOT NULL,
     master_salt BLOB NOT NULL,
     hmac_salt BLOB NOT NULL,
-    server_url BLOB NOT NULL,
     user_settings BLOB NOT NULL,
     profile_avatar BLOB
 );
@@ -72,3 +71,4 @@ CREATE TABLE IF NOT EXISTS tokens (
 
 INSERT OR IGNORE INTO app_settings (key, value) VALUES ('active_user_id', -1);
 `;
+

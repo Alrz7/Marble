@@ -10,5 +10,11 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // same-origin API/WS in production; in dev Vite proxies to the Go server
+    proxy: {
+      "/auth": "http://localhost:6280",
+      "/account": "http://localhost:6280",
+      "/actv": { target: "http://localhost:6280", ws: true },
+    },
   },
 });

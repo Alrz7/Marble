@@ -11,48 +11,6 @@ import {
 import { DefDecoder, DefEncoder } from "@internal/intrCmnTypes";
 import { blobFromDb } from "@internal/intrHelperfuncs";
 
-export async function generateMasterKey(): Promise<Result<CryptoKey>> {
-  return await fromPromiseErr(
-    window.crypto.subtle.generateKey(
-      {
-        name: "AES-GCM",
-        length: 256,
-      },
-      true,
-      ["encrypt", "decrypt"],
-    ),
-    newAppErr("failedToGenerateKey", "failed to generate new masterKey"),
-  );
-}
-
-export async function KeyToString(
-  cryptoKey: CryptoKey,
-): Promise<Result<string>> {
-  const rawMasterKeyBuffer = await fromPromiseErr(
-    window.crypto.subtle.exportKey("raw", cryptoKey),
-    commonErrors.faildToExportKey,
-  );
-  if (!rawMasterKeyBuffer.ok) return err(rawMasterKeyBuffer.error);
-
-  const converted = fromThrowableErr(
-    () => {
-      const bytes = new Uint8Array(rawMasterKeyBuffer.value);
-      let binary = "";
-      for (const byte of bytes) {
-        binary += String.fromCharCode(byte);
-      }
-      return btoa(binary);
-    },
-    errEdtMessage(
-      commonErrors.conversionFailed,
-      "Error while converting key to string",
-    ),
-  );
-
-  if (!converted.ok) return err(converted.error);
-  return ok(converted.value);
-}
-
 export async function encryptData<T>(
   data: T,
   key: CryptoKey,
@@ -215,24 +173,4 @@ export async function GetKeyFromRawData(
     ),
     newAppErr("failedToImportKey", "failed to Import CryptoKey from Raw-Data"),
   );
-}
-
-export async function GetKeyFromString(
-  key: string,
-): Promise<Result<CryptoKey>> {
-  const parsedBytes = fromThrowableErr(
-    () => {
-      const binary = atob(key);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) {
-        bytes[i] = binary.charCodeAt(i);
-      }
-      return bytes;
-    },
-    errEdtMessage(commonErrors.conversionFailed, "Invalid Base64 key string"),
-  );
-
-  if (!parsedBytes.ok) return err(parsedBytes.error);
-
-  return GetKeyFromRawData(parsedBytes.value.buffer);
 }

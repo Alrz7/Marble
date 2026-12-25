@@ -169,15 +169,7 @@ export const commonErrors = {
     message: "User was not found",
   },
 
-  // --- Crypto & Keychain ---
-  keychainKeyNotValid: {
-    reason: "keychainKeyNotValid",
-    message: "Keychain key is not valid",
-  },
-  keychainKeyNotFound: {
-    reason: "keychainKeyNotFound",
-    message: "Keychain key was not found",
-  },
+  // --- Crypto ---
   invalidPrivateKey: {
     reason: "invalidPrivateKey",
     message: "Private key is not valid",

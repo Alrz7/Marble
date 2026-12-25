@@ -24,7 +24,6 @@ import {
   Result,
 } from "@internal/golog";
 import { GetPgpProfile, InsertPgpProfile } from "./dbOpenPgp";
-import { AppState } from "@states/stateCommon";
 import { loadSettingFromSaved } from "@states/stateSettings";
 
 // ------- Users --------
@@ -34,13 +33,11 @@ export async function InsertUser(
   wrappingKey: CryptoKey,
   masterSalt: Uint8Array<ArrayBufferLike>,
   hmac_salt: Uint8Array<ArrayBuffer>,
-  serverUrl: string,
   userSettings: string,
 ): Promise<Result<number>> {
   if (!db) return err(commonErrors.dbNotConnected);
   const encrypted = await fromPromiseAllErr(
     [
-      encryptData(serverUrl, masterKey),
       encryptData(userSettings, masterKey),
       encryptData(user.config.userId, masterKey),
       encryptData(user.config.displayId, masterKey),
@@ -59,7 +56,7 @@ export async function InsertUser(
 
   const res = await fromPromiseErr(
     db.select<{ id: number }[]>(
-      `INSERT INTO users (auth_method, master_salt, hmac_salt, server_url, user_settings, user_id, display_id, hmac_display_id, name, email, encrypted_master_key, profile_avatar) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      `INSERT INTO users (auth_method, master_salt, hmac_salt, user_settings, user_id, display_id, hmac_display_id, name, email, encrypted_master_key, profile_avatar) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
     RETURNING id`,
       [user.authMethod, masterSalt, hmac_salt, ...encrypted.value],
     ),
@@ -118,7 +115,6 @@ export async function dbFindUserByDisplayId(DisplayId: string) {
 }
 
 type dbUserConfig = {
-  server_url: number[];
   user_settings: number[];
   auth_method: string;
   id: number;
@@ -137,7 +133,7 @@ export async function getUserByWrappingKey(
   if (!db) return err(commonErrors.dbNotConnected);
   const res = await fromPromiseErr(
     db.select<dbUserConfig[]>(
-      `SELECT server_url, user_settings, auth_method, id, user_id, display_id, name, email, encrypted_master_key, profile_avatar FROM users WHERE id = $1`,
+      `SELECT user_settings, auth_method, id, user_id, display_id, name, email, encrypted_master_key, profile_avatar FROM users WHERE id = $1`,
       [id],
     ),
     errEdtMessage(
@@ -157,15 +153,12 @@ export async function getUserByWrappingKey(
   );
   if (!masterKey.ok) return err(masterKey.error);
 
-  const decryptedMetaData = await fromPromiseAllErr([
-    decryptDataFromDb<string>(res.value[0].server_url, masterKey.value),
-    decryptDataFromDb<string>(res.value[0].user_settings, masterKey.value),
-  ]);
-  if (!decryptedMetaData.ok) return err(decryptedMetaData.error);
-  const [serverUrl, userSettings] = decryptedMetaData.value;
-  const { setServerUrl } = AppState.getState();
-  setServerUrl(serverUrl);
-  loadSettingFromSaved(userSettings);
+  const userSettings = await decryptDataFromDb<string>(
+    res.value[0].user_settings,
+    masterKey.value,
+  );
+  if (!userSettings.ok) return err(userSettings.error);
+  loadSettingFromSaved(userSettings.value);
 
   const config = await getDataFromEncrypted(res.value[0], masterKey.value);
   if (!config.ok) return err(config.error);
@@ -207,7 +200,7 @@ export async function getUserByMasterKey(
 
   const res = await fromPromiseErr(
     db.select<dbUserConfig[]>(
-      `SELECT server_url, user_settings, auth_method, id, user_id, display_id, name, email, encrypted_master_key, profile_avatar FROM users WHERE ${selectBy} = $1`,
+      `SELECT user_settings, auth_method, id, user_id, display_id, name, email, encrypted_master_key, profile_avatar FROM users WHERE ${selectBy} = $1`,
       [targetVal],
     ),
     errEdtMessage(
@@ -221,15 +214,12 @@ export async function getUserByMasterKey(
     return err(commonErrors.noRecordFound);
   }
 
-  const decryptedMetaData = await fromPromiseAllErr([
-    decryptDataFromDb<string>(res.value[0].server_url, masterKey),
-    decryptDataFromDb<string>(res.value[0].user_settings, masterKey),
-  ]);
-  if (!decryptedMetaData.ok) return err(decryptedMetaData.error);
-  const [serverUrl, userSettings] = decryptedMetaData.value;
-  const { setServerUrl } = AppState.getState();
-  setServerUrl(serverUrl);
-  loadSettingFromSaved(userSettings);
+  const userSettings = await decryptDataFromDb<string>(
+    res.value[0].user_settings,
+    masterKey,
+  );
+  if (!userSettings.ok) return err(userSettings.error);
+  loadSettingFromSaved(userSettings.value);
 
   const config = await getDataFromEncrypted(res.value[0], masterKey);
   if (!config.ok) return err(config.error);
@@ -295,22 +285,4 @@ export async function SetActiveUserId(userId: UserId) {
     ),
     commonErrors.dbfailedToInsertData,
   );
-}
-export async function setUserServerUrl(
-  user_id: number,
-  newUrl: string,
-  masterKey: CryptoKey,
-) {
-  if (!db) return err(commonErrors.dbNotConnected);
-  const encrypted = await encryptData(newUrl, masterKey);
-  if (!encrypted.ok) return err(encrypted.error);
-  const res = await fromPromiseErr(
-    db.execute(`UPDATE users SET server_url = $2 WHERE id = $1`, [
-      user_id,
-      encrypted.value,
-    ]),
-    commonErrors.dbfailedToInsertData,
-  );
-  if (!res.ok) return err(res.error);
-  return ok(undefined);
 }

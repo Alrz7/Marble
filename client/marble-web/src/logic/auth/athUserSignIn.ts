@@ -4,7 +4,6 @@ import {
   dbFindUserByDisplayId,
   getUserByMasterKey,
   SetActiveUserId,
-  setUserServerUrl,
 } from "@db/dbUsers";
 import { GetMasterKeyFromMasterString } from "@enc/encMain";
 import { ResetStates } from "@states/stateMain";
@@ -19,12 +18,9 @@ import {
 import { bytesToHex } from "@enc/encAuth";
 import { getUserSaltArray, setUserTokens } from "@db/dbAuthHelpers";
 import { AppUser } from "../user/stateUser";
-import { AppState } from "@states/stateCommon";
-import { settingState } from "@states/stateSettings";
 import { buildApiUrl } from "@internal/intrHelperfuncs";
 
 export async function onUserSignIn(
-  newServerUrl: string,
   DisplayId: string,
   masterPassPhrase: string,
 ): Promise<Result<User | null>> {
@@ -52,19 +48,6 @@ export async function onUserSignIn(
     return err(existingUser.error);
   }
 
-  const { serverUrl, setServerUrl } = AppState.getState();
-  const { setSettingServerUrl } = settingState.getState();
-  if (serverUrl !== newServerUrl) {
-    const res = await setUserServerUrl(
-      existingUser.value.config.id,
-      newServerUrl,
-      existingUser.value.MasterKey,
-    );
-    if (!res.ok) return err(res.error);
-    setServerUrl(newServerUrl);
-    setSettingServerUrl(newServerUrl);
-  }
-
   const res = await onSendUserSignInReq(
     existingUser.value.config.id,
     master.value.localKey,
@@ -87,13 +70,8 @@ export async function onSendUserSignInReq(
   DisplayId: string,
   password: string,
 ): Promise<Result<Token>> {
-  const { serverUrl } = AppState.getState();
-  if (!serverUrl)
-    return err(
-      errEdtMessage(commonErrors.connectionFailed, "serverUrl is not valid"),
-    );
   const fetchResult = await fromPromiseErr(
-    fetch(buildApiUrl(serverUrl, "/auth/login"), {
+    fetch(buildApiUrl("/auth/login"), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

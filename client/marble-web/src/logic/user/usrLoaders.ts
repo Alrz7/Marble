@@ -1,18 +1,14 @@
-import { AuthMethod, User } from "@internal/intrCmnTypes";
+import { User } from "@internal/intrCmnTypes";
 import { getUserByMasterKey, getUserByWrappingKey } from "@db/dbUsers.ts";
-import {
-  GetMasterKeyFromMasterString,
-  GetWrappingKeyByMethod,
-} from "@enc/encMain.ts";
+import { GetMasterKeyFromMasterString, GetWrappingKey } from "@enc/encMain.ts";
 import { err, ok, Result } from "@internal/golog";
 import { getUserSaltArray } from "@db/dbAuthHelpers";
 
-export async function loadConfigByMethod(
+export async function loadConfigWithPassphrase(
   user_id: number,
-  authMethod: AuthMethod,
-  passPrase?: string,
+  passPhrase: string,
 ): Promise<Result<User | null>> {
-  const wrappingKey = await GetWrappingKeyByMethod(authMethod, passPrase);
+  const wrappingKey = await GetWrappingKey(passPhrase);
   if (!wrappingKey.ok) {
     return err(wrappingKey.error);
   }
@@ -20,7 +16,6 @@ export async function loadConfigByMethod(
   if (!currentUser.ok) {
     return err(currentUser.error);
   }
-  // onSendUserSignInReq(currentUser.value.config.displayId, "testingg!"); // this is gonna be replaced with autoSignIn() later
   return ok(currentUser.value);
 }
 
@@ -48,6 +43,5 @@ export async function loadConfigByMasterPhrase(
     return err(currentUser.error);
   }
 
-  // onSendUserSignInReq(currentUser.value.config.displayId, "testingg!"); // this is gonna be replaced with autoSignIn() later
   return ok(currentUser.value);
 }

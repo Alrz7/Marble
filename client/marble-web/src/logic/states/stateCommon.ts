@@ -14,11 +14,9 @@ type connectionTitles =
   | "Marble";
 interface AppState {
   appState: PAGES;
-  serverUrl: string | null;
   connTitle: connectionTitles;
   isSettingOpen: boolean;
   setAppState: (newState: PAGES) => void;
-  setServerUrl: (url: string | null) => void;
   setConnTitle: (newTitle: connectionTitles) => void;
   setIsSettingOpen: (val: boolean) => void;
   resetAppStates: () => void;
@@ -26,7 +24,6 @@ interface AppState {
 
 const initialAppState = {
   appState: "loading" as PAGES,
-  serverUrl: null,
   connTitle: "waiting for network..." as connectionTitles,
   isSettingOpen: false,
 };
@@ -34,7 +31,6 @@ const initialAppState = {
 export const AppState = create<AppState>((set) => ({
   ...initialAppState,
   setAppState: (newState: PAGES) => set({ appState: newState }),
-  setServerUrl: (url: string | null) => set({ serverUrl: url }),
   setConnTitle: (newTitle: connectionTitles) => set({ connTitle: newTitle }),
   setIsSettingOpen: (val: boolean) => set({ isSettingOpen: val }),
   resetAppStates: () => set(initialAppState),

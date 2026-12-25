@@ -1,4 +1,4 @@
-import { AuthMethod, TknScope, TknType, Token } from "@internal/intrCmnTypes";
+import { TknScope, TknType, Token } from "@internal/intrCmnTypes";
 import { db } from "./dbCore";
 import { blobFromDb } from "@internal/intrHelperfuncs";
 import {
@@ -8,7 +8,6 @@ import {
   fromPromiseAllErr,
   fromPromiseErr,
   ok,
-  Result,
 } from "@internal/golog";
 import {
   decryptDataFromDb,
@@ -56,19 +55,6 @@ export async function getUserSaltArray(
   return blobFromDb(res.value[0].master_salt);
 }
 
-export async function updateUserAuthMethod(user_id: number, newMethod: string) {
-  if (!db) return err(commonErrors.dbNotConnected);
-  const res = await fromPromiseErr(
-    db.execute(`UPDATE users SET auth_method = $2 WHERE id = $1`, [
-      user_id,
-      newMethod,
-    ]),
-    commonErrors.dbfailedToInsertData,
-  );
-  if (!res.ok) return err(res.error);
-  return ok(undefined);
-}
-
 export async function updateEncryptedMasterKey(
   user_id: number,
   masterKey: CryptoKey,
@@ -87,29 +73,6 @@ export async function updateEncryptedMasterKey(
   );
   if (!res.ok) return err(res.error);
   return ok(undefined);
-}
-
-export async function GetUserAuthMethod(
-  id: number,
-): Promise<Result<AuthMethod>> {
-  if (!db) return err(commonErrors.dbNotConnected);
-  const res = await fromPromiseErr(
-    db.select<
-      {
-        auth_method: string;
-      }[]
-    >(`SELECT auth_method FROM users WHERE id = $1`, [id]),
-    errEdtMessage(
-      commonErrors.dbfailedToGetData,
-      "err while fetching user from db",
-    ),
-  );
-  if (!res.ok) return err(res.error);
-
-  if (res.value.length === 0 || !res.value[0]) {
-    return err(commonErrors.noRecordFound);
-  }
-  return ok(res.value[0].auth_method as AuthMethod);
 }
 
 export async function setUserTokens(

@@ -2,7 +2,6 @@ import {
   getUserTokens,
   setUserTokens,
   updateEncryptedMasterKey,
-  updateUserAuthMethod,
 } from "@db/dbAuthHelpers";
 import {
   addAppErrNotif,
@@ -13,10 +12,9 @@ import {
   ok,
   Result,
 } from "@internal/golog";
-import { AuthMethod, Token, UserId } from "@internal/intrCmnTypes";
+import { Token, UserId } from "@internal/intrCmnTypes";
 import { AppUser } from "../user/stateUser";
-import { AppState } from "@states/stateCommon";
-import { GetWrappingKeyByMethod } from "@enc/encMain";
+import { GetWrappingKey } from "@enc/encMain";
 import { buildApiUrl } from "@internal/intrHelperfuncs";
 import { TokenScopes, TokenTypes } from "@internal/intrCmnVars";
 import { addNewNotification } from "@states/stateNotif";
@@ -99,13 +97,8 @@ export async function onRefreshUserTokens(
     userId: userId,
     refreshToken: refreshToken.plainText,
   });
-  const { serverUrl } = AppState.getState();
-  if (!serverUrl)
-    return err(
-      errEdtMessage(commonErrors.connectionFailed, "serverUrl is not valid"),
-    );
   const response = await fromPromiseErr(
-    fetch(buildApiUrl(serverUrl, "/auth/refresh"), {
+    fetch(buildApiUrl("/auth/refresh"), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -150,25 +143,18 @@ export async function onRefreshUserTokens(
   return ok(accessToken);
 }
 
-export async function updateUserAuthentication(
-  method: AuthMethod,
-  newPassPhrase?: string,
-) {
+// Daily Passphrase is the only unlock mode, so this just re-wraps the master
+// key with the new passphrase.
+export async function updateUserAuthentication(newPassPhrase?: string) {
   const { currentUser } = AppUser.getState();
   if (!currentUser?.config) return err(commonErrors.userNotValid);
-  const WrappingKey = await GetWrappingKeyByMethod(method, newPassPhrase);
+  const WrappingKey = await GetWrappingKey(newPassPhrase);
   if (!WrappingKey.ok) {
     return err(WrappingKey.error);
   }
-  const updKey = await updateEncryptedMasterKey(
+  return await updateEncryptedMasterKey(
     currentUser.config.id,
     currentUser.MasterKey,
     WrappingKey.value,
   );
-  if (!updKey.ok) return err(updKey.error);
-
-  const updMethod = await updateUserAuthMethod(currentUser.config.id, method);
-  if (!updMethod.ok) return err(updMethod.error);
-  currentUser.authMethod = method;
-  return ok(undefined);
 }

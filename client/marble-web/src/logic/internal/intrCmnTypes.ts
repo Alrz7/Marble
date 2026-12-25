@@ -19,7 +19,8 @@ export type SessionId = number;
 export type DisplayId = string;
 export type StorageId = string;
 export type RecoveryModes = "custom" | "generated" | null;
-export type AuthMethod = "keychain" | "passphrase" | "keychain-passphrase";
+// Daily Passphrase is the only unlock mode supported by the web client.
+export type AuthMethod = "passphrase";
 
 export type UserConfig = {
   id: number;
@@ -111,9 +112,6 @@ export type Token = {
 };
 
 // Constants-----------------------------------
-
-export const MAIN_KEY = "main_key";
-export const KEYCHAIN_USER = "Marble";
 
 export const DefEncoder = new TextEncoder();
 export const DefDecoder = new TextDecoder();

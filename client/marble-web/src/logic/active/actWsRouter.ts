@@ -32,9 +32,7 @@ export function openConnection() {
   ) {
     return;
   }
-  const { serverUrl } = AppState.getState();
-  if (!serverUrl) return;
-  const wsUrl = buildWsUrl(serverUrl, "actv");
+  const wsUrl = buildWsUrl("actv");
 
   const newWs = new WebSocket(wsUrl);
   setWs(newWs);

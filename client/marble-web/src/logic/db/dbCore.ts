@@ -92,6 +92,10 @@ export async function InitAndMigrate() {
 
     db = load.value;
 
+    // ON DELETE CASCADE on audience/session/message/pgp/tokens relies on this
+    // being enabled per connection; sqlite defaults it off.
+    await db.execute("PRAGMA foreign_keys = ON;");
+
     const res = await db.select<{ user_version: number }[]>(
       "PRAGMA user_version;",
     );
@@ -100,6 +104,22 @@ export async function InitAndMigrate() {
     // Run the idempotent schema on every startup so a partial/old local DB gets
     // its missing tables back instead of failing with "no such table".
     await db.execute(MG1);
+    // v1 -> v2 migration. Detect by column/rows instead of user_version so a DB
+    // whose version never got stamped still upgrades. Passphrase rows/keys are
+    // never touched; only data that only keychain modes could unlock is dropped.
+    const cols = await db.select<{ name: string }[]>("PRAGMA table_info(users);");
+    if (cols.some((c) => c.name === "server_url")) {
+      await db.execute("ALTER TABLE users DROP COLUMN server_url;");
+    }
+    await db.execute("DELETE FROM users WHERE auth_method != 'passphrase';");
+    await db.execute(
+      "UPDATE app_settings SET value = -1 WHERE key = 'active_user_id' AND value NOT IN (SELECT id FROM users);",
+    );
+    // keyChain.ts persisted its wrapping key there; it is useless for passphrase
+    // rows, so remove only that namespaced key instead of clearing localStorage.
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("keychain:Marble:")) localStorage.removeItem(key);
+    }
     if (currentVersion < SCHEMA_VERSION) {
       await db.execute(`PRAGMA user_version = ${SCHEMA_VERSION};`);
     }

@@ -7,7 +7,6 @@ import { settingConfigurations } from "@states/stateSettings";
 
 export function UpdateDailyPass() {
   const {
-    authMethod,
     resetLoginStore,
     passphrase,
     setPassphrase,
@@ -22,7 +21,7 @@ export function UpdateDailyPass() {
     try {
       setIsLoading(true);
 
-      const res = await updateUserAuthentication(authMethod, passphrase);
+      const res = await updateUserAuthentication(passphrase);
       resetLoginStore();
       setConfStates(null);
 
@@ -37,9 +36,9 @@ export function UpdateDailyPass() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">Decrypt Vault</h2>
+        <h2 className="text-2xl font-bold tracking-tight">Daily Passphrase</h2>
         <p className="text-xs text-muted-foreground mt-1">
-          Enter your daily passphrase to securely decrypt your local data.
+          Enter a new daily passphrase to re-encrypt your local vault.
         </p>
       </div>
 
